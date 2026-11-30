@@ -122,6 +122,7 @@ void Internal::enlarge (int new_max_var) {
   while (new_vsize <= (size_t) new_max_var)
     new_vsize *= 2;
   LOG ("enlarge internal size from %zd to new size %zd", vsize, new_vsize);
+  stats.enlarge++;
   // Ordered in the size of allocated memory (larger block first).
   if (lrat || frat)
     enlarge_zero (unit_clause_idx, 2 * new_vsize);
@@ -171,7 +172,7 @@ void Internal::reserve_vars (int new_min_vsize) {
 
   LOG ("reserving %zd new internal variables, reserved so far: %d",
        new_vsize - max_var, max_var);
-
+  stats.enlarge++;
   if (lrat || frat)
     enlarge_zero (unit_clause_idx, 2 * new_vsize);
   // keep this before enlarge_vals
