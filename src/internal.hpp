@@ -277,9 +277,13 @@ struct Internal {
   vector<int> constraint_unsat; // variables of the constraints
   vector<int> constraint_fixed; // variables of the constraints
   vector<int> failing_assumptions;
-  size_t constraints_without_assumptions;
-  size_t last_constraint_idx;
-  size_t size_implicant;
+  vector<int> citten_levels;
+  size_t constraints_without_assumptions = 0;
+  size_t last_constraint_idx = 0;
+  size_t size_implicant = 0;
+  size_t failing_constraint_idx = 0;
+  size_t last_shared_constraint = 0;
+  int constraint_conflict = 0;
   bool unit_constraint_vars;
   unordered_map<int64_t, bool> constraint_fail; // failing constraints
   unordered_map<int64_t, int> constraint_ids; // indeces of the constraints
@@ -1577,6 +1581,13 @@ struct Internal {
   int decide_constraint (); // 0=decision, 20=failed
   bool compute_diverged_constraint (int);
   int decide (); // 0=decision, 20=failed
+
+  int citten_cb_propagate (int level);
+  int citten_cb_add_reason_clause_lit (int external_propagation,
+                                       unsigned *);
+  void citten_notify_assignment (int external_literal);
+  void citten_notify_backtrack (int level);
+  void citten_notify_new_decision_level (int level);
 
   // Internal functions to enable explicit search limits.
   //

@@ -69,6 +69,7 @@ static inline void *citten_calloc (size_t n, size_t size) {
 #define CITTEN_TICKS (citten->statistics.citten_ticks)
 
 #define INVALID UINT_MAX
+#define EXTERNAL_REASON (UINT_MAX - 1)
 #define MAX_VARS ((1u << 31) - 1)
 
 #define CORE_FLAG (1u)
@@ -128,6 +129,11 @@ struct citten {
   unsigned inconsistent;
   unsigned failing;
 
+  citten_propagator propagator;
+  bool connected;
+  unsigned notified;
+  unsigned notified_level;
+
   uint64_t generator;
 
   size_t lits;
@@ -183,6 +189,22 @@ struct citten {
 };
 
 /*------------------------------------------------------------------------*/
+
+// this cadical specific clause addition avoids copying clauses multiple
+// times just to convert literals to unsigned representation.
+//
+static unsigned int2u (int lit) {
+  assert (lit != 0);
+  int idx = abs (lit) - 1;
+  return (lit < 0) + 2u * (unsigned) idx;
+}
+static int u2int (unsigned lit) {
+  assert (lit != INVALID);
+  int idx = (lit >> 1) + 1;
+  if (lit & 1)
+    idx = -idx;
+  return idx;
+}
 
 static inline bool is_core_klause (klause *c) {
   return c->flags & CORE_FLAG;
@@ -642,6 +664,15 @@ void citten_keep_assumptions (citten *citten) {
   citten->keep_assumptions = true;
 }
 
+void citten_connect_propagator (citten *citten,
+                                citten_propagator propagator) {
+  REQUIRE_STATUS (0);
+
+  LOG ("connecting propagator");
+  citten->connected = true;
+  citten->propagator = propagator;
+}
+
 void citten_randomize_phases (citten *citten) {
   REQUIRE_INITIALIZED ();
 
@@ -833,7 +864,7 @@ static unsigned new_reference (citten *citten) {
   return res;
 }
 
-static void new_original_klause (citten *citten, unsigned id) {
+static unsigned new_original_klause (citten *citten, unsigned id) {
   unsigned res = new_reference (citten);
   unsigned size = SIZE_STACK (citten->klause);
   unsigneds *klauses = &citten->klauses;
@@ -849,6 +880,7 @@ static void new_original_klause (citten *citten, unsigned id) {
   citten->last_klause_decision = SIZE_STACK (*original_klause_refs);
   INC (original);
   connect_new_klause (citten, res);
+  return res;
 }
 
 static void enlarge_external (citten *citten, size_t eidx) {
@@ -1178,6 +1210,7 @@ static void backtrack (citten *citten, unsigned jump) {
     unassign (citten, values, lit);
   }
   citten->propagated = SIZE_STACK (*trail);
+  citten->notified = SIZE_STACK (*trail);
   citten->level = jump;
   check_queue (citten);
 }
@@ -1680,6 +1713,64 @@ static int propagate_units (citten *citten) {
   return 20;
 }
 
+static void notify_backtrack_and_assignments (citten *citten) {
+  const citten_propagator *const propagator = &citten->propagator;
+  const unsigned level = citten->level;
+  const unsigned notified_level = citten->notified_level;
+  if (level < notified_level) {
+    LOG ("notify_backtrack %u", level);
+    propagator->notify_backtrack (propagator->state, level);
+  }
+  const unsigned notified = citten->notified;
+  const unsigneds *const trail = &citten->trail;
+  for (unsigned idx = notified; idx < SIZE_STACK (*trail); idx++) {
+    const unsigned ilit = PEEK_STACK (*trail, idx);
+    const unsigned ulit = export_literal (citten, ilit);
+    const int elit = u2int (ulit);
+    LOG ("notify_assignment e%d=u%u=i%u", elit, ulit, ilit);
+    propagator->notify_assignment (propagator->state, elit);
+  }
+  citten->notified = SIZE_STACK (*trail);
+  citten->notified_level = level;
+}
+
+static unsigned add_external_reason_clause (citten *citten, unsigned ilit) {
+  const citten_propagator *const propagator = &citten->propagator;
+  const int elit = int2u (export_literal (citten, ilit));
+  LOG ("add reason %e=%i", elit, ilit);
+  int rlit;
+  unsigned id = INVALID;
+  unsigneds *klause = &citten->klause;
+  while ((rlit = propagator->cb_add_reason_clause_lit (propagator->state,
+                                                       elit, &id))) {
+    const unsigned klit = import_literal (citten, int2u (rlit));
+    PUSH_STACK (*klause, klit);
+  }
+  assert (id != INVALID);
+  return new_original_klause (citten, id);
+}
+
+static unsigned external_propagate (citten *citten) {
+  const citten_propagator *const propagator = &citten->propagator;
+  unsigned conflict = INVALID;
+  int propagation;
+  signed char *values = citten->values;
+  while (conflict == INVALID && (propagation = propagator->cb_propagate (
+                                     propagator->state, citten->level))) {
+    const unsigned ilit = import_literal (citten, int2u (propagation));
+    LOG ("external propagation %e=%i", propagation, ilit);
+    assert (values[ilit] <= 0);
+    if (values[ilit] > 0)
+      continue;
+    else if (values[ilit] != 0) {
+      assign (citten, ilit, EXTERNAL_REASON);
+      conflict = propagate (citten);
+    } else
+      conflict = add_external_reason_clause (citten, ilit);
+  }
+  return conflict;
+}
+
 /*------------------------------------------------------------------------*/
 
 static klause *begin_klauses (citten *citten) {
@@ -1822,22 +1913,6 @@ static bool flip_literal (citten *citten, unsigned lit) {
 
 /*------------------------------------------------------------------------*/
 
-// this cadical specific clause addition avoids copying clauses multiple
-// times just to convert literals to unsigned representation.
-//
-static unsigned int2u (int lit) {
-  assert (lit != 0);
-  int idx = abs (lit) - 1;
-  return (lit < 0) + 2u * (unsigned) idx;
-}
-static int u2int (unsigned lit) {
-  assert (lit != INVALID);
-  int idx = (lit >> 1) + 1;
-  if (lit & 1)
-    idx = -idx;
-  return idx;
-}
-
 void citten_assume (citten *citten, int elit) {
   REQUIRE_INITIALIZED ();
   if (citten->status)
@@ -1962,8 +2037,10 @@ int citten_solve (citten *citten) {
   INC (citten_solved);
 
   int res = propagate_units (citten);
+  unsigned conflict = INVALID;
   while (!res) {
-    const unsigned conflict = propagate (citten);
+    if (conflict != INVALID)
+      conflict = propagate (citten);
     if (citten->terminator &&
         citten->terminator (citten->terminator_data)) {
       LOG ("terminator requested termination");
@@ -1977,8 +2054,16 @@ int citten_solve (citten *citten) {
         inconsistent (citten, conflict);
         res = 20;
       }
-    } else
+    } else {
+      if (citten->connected) {
+        notify_backtrack_and_assignments (citten);
+        conflict = external_propagate (citten);
+      }
       res = decide (citten);
+      if (!res && citten->connected)
+        citten->propagator.notify_new_decision_level (
+            citten->propagator.state, citten->level);
+    }
   }
 
   if (res < 0)
@@ -2156,8 +2241,8 @@ void citten_traverse_core_ids (citten *citten, void *state,
   unsigned traversed = 0;
 
   for (all_original_klauses (c)) {
-    // only happens for 'true' incremental calls, i.e. if add happens after
-    // solve
+    // only happens for 'true' incremental calls, i.e. if add happens
+    // after solve
     if (is_learned_klause (c))
       continue;
     if (!is_core_klause (c))

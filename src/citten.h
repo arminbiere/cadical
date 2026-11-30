@@ -11,6 +11,7 @@ extern "C" {
 #endif
 
 typedef struct citten citten;
+typedef struct citten_propagator citten_propagator;
 
 struct citten_statistics {
   uint64_t learned;
@@ -30,6 +31,16 @@ struct citten_statistics {
   uint64_t citten_unsat;
 };
 
+struct citten_propagator {
+  void *state;
+  int (*cb_propagate) (void *state, int level);
+  int (*cb_add_reason_clause_lit) (void *state, int external_propagation,
+                                   unsigned *id);
+  void (*notify_assignment) (void *state, int external_literal);
+  void (*notify_backtrack) (void *state, int level);
+  void (*notify_new_decision_level) (void *state, int level);
+};
+
 citten *citten_init (void);
 void citten_clear (citten *);
 void citten_release (citten *);
@@ -42,6 +53,7 @@ void citten_set_logging (citten *citten);
 
 void citten_track_antecedents (citten *);
 void citten_keep_assumptions (citten *);
+void citten_connect_propagator (citten *, citten_propagator);
 
 void citten_shuffle_clauses (citten *);
 void citten_flip_phases (citten *);

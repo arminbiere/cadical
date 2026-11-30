@@ -9,7 +9,104 @@ namespace CaDiCaL {
 extern "C" {
 static int cat_terminate (void *data) {
   return ((Internal *) data)->terminated_asynchronously ();
+};
+
+static int c_cb_propagate (void *state, int level) {
+  return ((Internal *) state)->citten_cb_propagate (level);
 }
+static int c_cb_add_reason_clause_lit (void *state,
+                                       int external_propagation,
+                                       unsigned *id) {
+  return ((Internal *) state)
+      ->citten_cb_add_reason_clause_lit (external_propagation, id);
+}
+static void c_notify_assignment (void *state, int external_literal) {
+  return ((Internal *) state)->citten_notify_assignment (external_literal);
+}
+static void c_notify_backtrack (void *state, int level) {
+  return ((Internal *) state)->citten_notify_backtrack (level);
+}
+static void c_notify_new_decision_level (void *state, int level) {
+  return ((Internal *) state)->citten_notify_new_decision_level (level);
+}
+}
+
+int Internal::citten_cb_propagate (int level) {
+  LOG ("citten_cb_propagate START");
+  int res = 0;
+  while (last_shared_constraint < trail.size ()) {
+    int tmp = trail[last_shared_constraint++];
+    if (!flags (tmp).constrained)
+      continue;
+    if (is_decision (tmp))
+      continue;
+    res = tmp;
+    break;
+  }
+  LOG ("citten_propagate RETURN %d", res);
+  return res;
+}
+int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
+                                               unsigned *id) {
+  LOG ("citten_cb_add_reason_clause_lit %d START", external_propagation);
+  if (!clause.size ()) {
+    analyze_failing_constraint (external_propagation);
+    assert (!failing_constraint_idx);
+  }
+  if (failing_constraint_idx < clause.size ()) {
+    const int res = clause[failing_constraint_idx++];
+    LOG ("citten_cb_add_reason_clause_lit %d RETURN %d",
+         external_propagation, res);
+    return res;
+  }
+  *id = clause_id;
+  clause.clear ();
+  failing_constraint_idx = 0;
+  LOG ("citten_cb_add_reason_clause_lit %d RETURN %d", external_propagation,
+       0);
+  return 0;
+}
+
+void Internal::citten_notify_assignment (int external_literal) {
+  LOG ("citten_cb_notify_assignment %d START", external_literal);
+  if (constraint_conflict) {
+    LOG ("citten_cb_notify_assignment %d END (already conflicting)",
+         external_literal);
+    return;
+  }
+  if (val (external_literal > 0)) {
+    LOG ("citten_cb_notify_assignment %d END (already assigned)",
+         external_literal);
+    return;
+  }
+  if (val (external_literal < 0)) {
+    constraint_conflict = external_literal;
+    LOG ("citten_cb_notify_assignment %d END (falsified)",
+         external_literal);
+    return;
+  }
+  assert (!val (external_literal));
+  while (!val (external_literal)) {
+    search_assume_decision (external_literal);
+    if (!propagate ())
+      analyze ();
+  }
+  LOG ("citten_cb_notify_assignment %d END (loop)", external_literal);
+}
+
+void Internal::citten_notify_backtrack (int level) {
+  LOG ("citten_cb_notify_backtrack %d START", level);
+  constraint_conflict = 0;
+  last_shared_constraint = 0;       // TODO: correct index
+  backtrack (citten_levels[level]); // TODO: correct level
+  LOG ("citten_cb_notify_backtrack %d END", level);
+}
+void Internal::citten_notify_new_decision_level (int level) {
+  LOG ("citten_cb_notify_new_decision_level %d START", level);
+  if (level == 1)
+    citten_levels.push_back (0);
+  citten_levels.push_back (this->level);
+  LOG ("citten_cb_notify_new_decision_level %d START", level);
 }
 
 void Internal::init_constraint_cat () {
@@ -23,6 +120,14 @@ void Internal::init_constraint_cat () {
     citten_set_terminator (constraint_cat, internal, cat_terminate);
   citten_track_antecedents (constraint_cat);
   citten_keep_assumptions (constraint_cat);
+  citten_propagator propagator;
+  propagator.state = this;
+  propagator.cb_add_reason_clause_lit = c_cb_add_reason_clause_lit;
+  propagator.cb_propagate = c_cb_propagate;
+  propagator.notify_assignment = c_notify_assignment;
+  propagator.notify_backtrack = c_notify_backtrack;
+  propagator.notify_new_decision_level = c_notify_new_decision_level;
+  citten_connect_propagator (constraint_cat, propagator);
   // size_t idx = 0;
   for (auto &other : assumptions) {
     LOG ("citten assume %s", LOGLIT (other));
