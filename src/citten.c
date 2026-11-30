@@ -2069,9 +2069,10 @@ int citten_solve (citten *citten) {
       break;
     }
     if (conflict != INVALID) {
-      if (citten->level)
+      if (citten->level) {
         analyze (citten, conflict);
-      else {
+        conflict = INVALID;
+      } else {
         inconsistent (citten, conflict);
         res = 20;
       }
