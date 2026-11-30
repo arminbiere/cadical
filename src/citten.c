@@ -1737,7 +1737,7 @@ static void notify_backtrack_and_assignments (citten *citten) {
 static unsigned add_external_reason_clause (citten *citten, unsigned ilit) {
   const citten_propagator *const propagator = &citten->propagator;
   const int elit = int2u (export_literal (citten, ilit));
-  LOG ("add reason %e=%i", elit, ilit);
+  LOG ("add reason %i=%u", elit, ilit);
   int rlit;
   unsigned id = INVALID;
   unsigneds *klause = &citten->klause;
@@ -1758,7 +1758,7 @@ static unsigned external_propagate (citten *citten) {
   while (conflict == INVALID && (propagation = propagator->cb_propagate (
                                      propagator->state, citten->level))) {
     const unsigned ilit = import_literal (citten, int2u (propagation));
-    LOG ("external propagation %e=%i", propagation, ilit);
+    LOG ("external propagation %i=%u", propagation, ilit);
     assert (values[ilit] <= 0);
     if (values[ilit] > 0)
       continue;

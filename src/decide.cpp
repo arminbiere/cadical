@@ -639,10 +639,10 @@ int Internal::decide () {
 BEFORE: // UP force backtrack
   if (terminated_asynchronously ())
     return res;
-  if (is_assumption_level (level)) {
-    res = decide_assumption ();
-  } else if (is_constraint_level (level)) {
+  if (is_constraint_level (level)) {
     res = decide_constraint ();
+  } else if (is_assumption_level (level)) {
+    res = decide_assumption ();
   } else {
     check_queue ();
     int decision = ask_decision ();

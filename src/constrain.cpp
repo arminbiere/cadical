@@ -74,12 +74,12 @@ void Internal::citten_notify_assignment (int external_literal) {
          external_literal);
     return;
   }
-  if (val (external_literal > 0)) {
+  if (val (external_literal) > 0) {
     LOG ("citten_cb_notify_assignment %d END (already assigned)",
          external_literal);
     return;
   }
-  if (val (external_literal < 0)) {
+  if (val (external_literal) < 0) {
     constraint_conflict = external_literal;
     LOG ("citten_cb_notify_assignment %d END (falsified)",
          external_literal);
