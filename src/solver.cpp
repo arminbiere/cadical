@@ -1797,6 +1797,7 @@ void Solver::force_backtrack (int new_level) {
            "the target level of a forced backtrack must be smaller than "
            "the current decision level.");
   external->force_backtrack (new_level);
+  LOG_API_CALL_END ("force_backtrack", new_level);
 }
 
 bool Solver::is_witness (int lit) {
