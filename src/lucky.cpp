@@ -381,7 +381,7 @@ int Internal::lucky_decide_assumptions () {
   assert (!level);
   LOG ("lucky decide assumptions");
   int res = 0;
-  while (is_constraint_level (level)) {
+  while (!constraint_cat && is_assumption_level (level)) {
     if (terminated_asynchronously ())
       return 0;
     const int pre_level = level;
@@ -412,7 +412,7 @@ int Internal::lucky_decide_assumptions () {
       else if (!propagate ()) {
         analyze_wrapper ();
       } else {
-        assert (is_constraint_level (level));
+        assert (is_assumption_level (level));
         res = decide_wrapper ();
       }
     }

@@ -88,7 +88,10 @@ int citten_solve_prime (citten *);
 int citten_status (citten *);
 
 signed char citten_value (citten *, unsigned);
-signed char citten_signed_value (citten *, int); // converts second argument
+// converts second argument
+signed char citten_signed_value (citten *, int);
+// same but without contract check (for citten_propagator)
+signed char citten_current_value (citten *, int);
 signed char citten_fixed (citten *, unsigned);
 signed char citten_fixed_signed (citten *,
                                  int); // converts

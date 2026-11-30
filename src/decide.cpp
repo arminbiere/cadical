@@ -200,6 +200,8 @@ bool Internal::satisfied () {
   LOG ("checking satisfied");
   if (is_constraint_level (level))
     return false;
+  if (is_assumption_level (level))
+    return false;
   if (num_assigned + stats.vars_unused < (size_t) max_var)
     return false;
   assert (num_assigned + stats.vars_unused == (size_t) max_var);
@@ -255,6 +257,8 @@ bool Internal::is_assumption_level (size_t level) {
   return level < assumptions.size ();
 }
 bool Internal::is_constraint_level (size_t level) {
+  if (!constraint_cat)
+    return false;
   assert (constraints_without_assumptions <= constraint_vars.size ());
   if (constraint_cat && citten_status (constraint_cat) == 11) {
     // LOG ("level %zd < implicant %d?", level,
@@ -394,7 +398,7 @@ bool Internal::compute_diverged_constraint (int res) {
     int failed = min;
     if (val (min) > 0)
       failed = -failed;
-    analyze_failing_constraint (failed);
+    analyze_failing_constraint (failed, true);
     // citten might fix the conflict by changing other parts of the
     // model so backtracking eagerly is not beneficial
     /*
@@ -601,7 +605,7 @@ int Internal::decide_constraint () {
       int failed = lit;
       if (tmp_lit > 0)
         failed = -failed;
-      analyze_failing_constraint (failed);
+      analyze_failing_constraint (failed, true);
       // citten might fix the conflict by changing other parts of the
       // model so backtracking eagerly is not beneficial
       /*

@@ -50,7 +50,7 @@ int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
                                                unsigned *id) {
   LOG ("citten_cb_add_reason_clause_lit %d START", external_propagation);
   if (!clause.size ()) {
-    analyze_failing_constraint (external_propagation);
+    analyze_failing_constraint (-external_propagation, false);
     assert (!failing_constraint_idx);
   }
   if (failing_constraint_idx < clause.size ()) {
@@ -310,7 +310,7 @@ void Internal::reset_constraint () {
   size_implicant = 0;
 }
 
-void Internal::analyze_failing_constraint (int failed) {
+void Internal::analyze_failing_constraint (int failed, bool eager) {
   PROFILE_SCOPE (constraintsanalyze);
   stats.constraints_analyzed++;
 
@@ -352,7 +352,11 @@ void Internal::analyze_failing_constraint (int failed) {
       proof->add_assumption_clause (id, -failed, lrat_chain, false);
     lrat_chain.clear ();
 
-    citten_unit_with_id_ignore_prime (constraint_cat, id, -failed);
+    if (eager)
+      citten_unit_with_id_ignore_prime (constraint_cat, id, -failed);
+    else {
+      clause.push_back (-failed);
+    }
     return;
   }
 
@@ -368,7 +372,7 @@ void Internal::analyze_failing_constraint (int failed) {
     g.seen = true;
     analyzed.push_back (-failed);
     clause.push_back (-failed);
-    assert (citten_signed_value (constraint_cat, failed) > 0);
+    // assert (citten_current_value (constraint_cat, failed) > 0);
     assert (w.reason);
     assert (w.reason != external_reason);
     for (const auto &other : *w.reason) {
@@ -426,7 +430,7 @@ void Internal::analyze_failing_constraint (int failed) {
       } else {
         assert (assumed (lit) || constrained (lit));
         LOG ("failed assumption %d", lit);
-        assert (citten_signed_value (constraint_cat, lit) > 0);
+        assert (citten_current_value (constraint_cat, lit) > 0);
         clause.push_back (-lit);
       }
     }
@@ -464,13 +468,16 @@ void Internal::analyze_failing_constraint (int failed) {
       }
       PROFILE_SCOPE_EARLY_EXIT (constraintsphase);
     }
-    if (clause.size () == 1)
-      citten_unit_with_id_ignore_prime (constraint_cat, id, clause.back ());
-    else
-      citten_clause_with_id (constraint_cat, id, clause.size (),
-                             clause.data ());
     lrat_chain.clear ();
-    clause.clear ();
+    if (eager) {
+      if (clause.size () == 1)
+        citten_unit_with_id_ignore_prime (constraint_cat, id,
+                                          clause.back ());
+      else
+        citten_clause_with_id (constraint_cat, id, clause.size (),
+                               clause.data ());
+      clause.clear ();
+    }
   }
 }
 

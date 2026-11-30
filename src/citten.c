@@ -219,6 +219,8 @@ static inline void set_core_klause (klause *c) { c->flags |= CORE_FLAG; }
 static inline void unset_core_klause (klause *c) { c->flags &= ~CORE_FLAG; }
 
 static inline klause *dereference_klause (citten *citten, unsigned ref) {
+  assert (ref != INVALID);
+  assert (ref != EXTERNAL_REASON);
   unsigned *res = BEGIN_STACK (citten->klauses) + ref;
   assert (res < END_STACK (citten->klauses));
   return (klause *) res;
@@ -298,30 +300,36 @@ static void log_reference (citten *, unsigned, const char *, ...)
 
 static void log_reference (citten *citten, unsigned ref, const char *fmt,
                            ...) {
-  klause *c = dereference_klause (citten, ref);
   assert (logging);
   printf ("c CITTEN %u ", citten->level);
   va_list ap;
   va_start (ap, fmt);
   vprintf (fmt, ap);
   va_end (ap);
-  if (is_learned_klause (c)) {
-    fputs (" learned", stdout);
-    if (c->aux)
-      printf ("[%u]", c->aux);
+  if (ref == INVALID) {
+    fputs (" invalid", stdout);
+  } else if (ref == EXTERNAL_REASON) {
+    fputs (" external clause", stdout);
   } else {
-    fputs (" original", stdout);
-    if (c->aux)
-      printf ("[%u]", c->aux);
-  }
-  printf (" size %u clause[%u]", c->size, ref);
-  value *values = citten->values;
-  kar *vars = citten->vars;
-  for (all_literals_in_klause (lit, c)) {
-    printf (" %u", lit);
-    const value value = values[lit];
-    if (value)
-      printf ("@%u=%d", vars[lit / 2].level, (int) value);
+    klause *c = dereference_klause (citten, ref);
+    if (is_learned_klause (c)) {
+      fputs (" learned", stdout);
+      if (c->aux)
+        printf ("[%u]", c->aux);
+    } else {
+      fputs (" original", stdout);
+      if (c->aux)
+        printf ("[%u]", c->aux);
+    }
+    printf (" size %u clause[%u]", c->size, ref);
+    value *values = citten->values;
+    kar *vars = citten->vars;
+    for (all_literals_in_klause (lit, c)) {
+      printf (" %u", lit);
+      const value value = values[lit];
+      if (value)
+        printf ("@%u=%d", vars[lit / 2].level, (int) value);
+    }
   }
   fputc ('\n', stdout);
   fflush (stdout);
@@ -955,6 +963,33 @@ static unsigned new_learned_klause (citten *citten) {
   return res;
 }
 
+static unsigned add_external_reason_clause (citten *citten, unsigned ilit) {
+  const citten_propagator *const propagator = &citten->propagator;
+  const int elit = u2int (export_literal (citten, ilit));
+  LOG ("add reason %i=%u", elit, ilit);
+  int rlit;
+  unsigned id = INVALID;
+  unsigneds *klause = &citten->klause;
+  while ((rlit = propagator->cb_add_reason_clause_lit (propagator->state,
+                                                       elit, &id))) {
+    const unsigned klit = import_literal (citten, int2u (rlit));
+    PUSH_STACK (*klause, klit);
+  }
+  assert (id != INVALID);
+  unsigned res = new_original_klause (citten, id);
+  CLEAR_STACK (*klause);
+  return res;
+}
+
+static inline unsigned get_reason (citten *citten, unsigned lit) {
+  const unsigned idx = lit / 2;
+  unsigned ref = citten->vars[idx].reason;
+  if (ref == EXTERNAL_REASON)
+    ref = citten->vars[idx].reason =
+        add_external_reason_clause (citten, lit);
+  return ref;
+}
+
 void citten_clear (citten *citten) {
   LOG ("clear citten of size %zu", citten->size);
 
@@ -1071,8 +1106,7 @@ static inline void assign (citten *citten, unsigned lit, unsigned reason) {
         PUSH_STACK (citten->resolved, reason);
         for (all_literals_in_klause (other, c))
           if (other != lit) {
-            const unsigned other_idx = other / 2;
-            const unsigned other_ref = citten->vars[other_idx].reason;
+            const unsigned other_ref = get_reason (citten, other);
             assert (other_ref != INVALID);
             PUSH_STACK (citten->resolved, other_ref);
           }
@@ -1292,7 +1326,8 @@ static void analyze (citten *citten, unsigned conflict) {
     assert (open);
     if (!--open)
       break;
-    reason = vars[idx].reason;
+    assert (uip / 2 == idx);
+    reason = get_reason (citten, uip);
   }
   const unsigned not_uip = uip ^ 1;
   LOG ("first UIP %u jump level %u size %u", not_uip, jump, size);
@@ -1342,7 +1377,7 @@ static void failing (citten *citten) {
   assert (failed != INVALID);
   const unsigned failed_idx = failed / 2;
   const kar *const failed_var = vars + failed_idx;
-  const unsigned failed_reason = failed_var->reason;
+  const unsigned failed_reason = get_reason (citten, failed);
   LOG ("first failed assumption %u", failed);
   citten->failed[failed] = true;
 
@@ -1385,7 +1420,7 @@ static void failing (citten *citten) {
     } while (!marks[idx = uip / 2]);
 
     const kar *var = vars + idx;
-    const unsigned reason = var->reason;
+    const unsigned reason = get_reason (citten, uip);
     if (reason == INVALID) {
       unsigned lit = 2 * idx;
       if (values[lit] < 0)
@@ -1409,7 +1444,7 @@ static void failing (citten *citten) {
         if (vars[other_idx].level)
           open++;
         else
-          PUSH_STACK (citten->work, other_idx);
+          PUSH_STACK (citten->work, other);
         PUSH_STACK (citten->analyzed, other_idx);
 
         LOG ("analyzing final literal %u", other ^ 1);
@@ -1417,9 +1452,10 @@ static void failing (citten *citten) {
     }
   }
   for (size_t next = 0; next < SIZE_STACK (citten->work); next++) {
-    const unsigned idx = PEEK_STACK (citten->work, next);
+    const unsigned lit = PEEK_STACK (citten->work, next);
+    const unsigned idx = lit / 2;
     const kar *var = vars + idx;
-    const unsigned reason = var->reason;
+    const unsigned reason = get_reason (citten, lit);
     if (reason == INVALID) {
       unsigned lit = 2 * idx;
       if (values[lit] < 0)
@@ -1734,22 +1770,6 @@ static void notify_backtrack_and_assignments (citten *citten) {
   citten->notified_level = level;
 }
 
-static unsigned add_external_reason_clause (citten *citten, unsigned ilit) {
-  const citten_propagator *const propagator = &citten->propagator;
-  const int elit = int2u (export_literal (citten, ilit));
-  LOG ("add reason %i=%u", elit, ilit);
-  int rlit;
-  unsigned id = INVALID;
-  unsigneds *klause = &citten->klause;
-  while ((rlit = propagator->cb_add_reason_clause_lit (propagator->state,
-                                                       elit, &id))) {
-    const unsigned klit = import_literal (citten, int2u (rlit));
-    PUSH_STACK (*klause, klit);
-  }
-  assert (id != INVALID);
-  return new_original_klause (citten, id);
-}
-
 static unsigned external_propagate (citten *citten) {
   const citten_propagator *const propagator = &citten->propagator;
   unsigned conflict = INVALID;
@@ -1759,14 +1779,15 @@ static unsigned external_propagate (citten *citten) {
                                      propagator->state, citten->level))) {
     const unsigned ilit = import_literal (citten, int2u (propagation));
     LOG ("external propagation %i=%u", propagation, ilit);
-    assert (values[ilit] <= 0);
+    // assert (values[ilit] <= 0);
     if (values[ilit] > 0)
       continue;
-    else if (values[ilit] != 0) {
+    else if (!values[ilit]) {
       assign (citten, ilit, EXTERNAL_REASON);
       conflict = propagate (citten);
     } else
-      conflict = add_external_reason_clause (citten, ilit);
+      assert (values[ilit] < 0),
+          conflict = add_external_reason_clause (citten, ilit);
   }
   return conflict;
 }
@@ -2058,6 +2079,8 @@ int citten_solve (citten *citten) {
       if (citten->connected) {
         notify_backtrack_and_assignments (citten);
         conflict = external_propagate (citten);
+        if (conflict != INVALID)
+          continue;
       }
       res = decide (citten);
       if (!res && citten->connected)
@@ -2461,6 +2484,18 @@ signed char citten_signed_value (citten *citten, int selit) {
   return citten->values[ilit];
 }
 
+signed char citten_current_value (citten *citten, int selit) {
+  const unsigned elit = int2u (selit);
+  const unsigned eidx = elit / 2;
+  if (eidx >= citten->evars)
+    return 0;
+  unsigned iidx = citten->import[eidx];
+  if (!iidx)
+    return 0;
+  const unsigned ilit = 2 * (iidx - 1) + (elit & 1);
+  return citten->values[ilit];
+}
+
 signed char citten_value (citten *citten, unsigned elit) {
   REQUIRE_SATISFIED_STATUS ();
   const unsigned eidx = elit / 2;
@@ -2647,7 +2682,7 @@ void citten_compute_prime_implicant (citten *citten) {
     }
     // assert (values[lit] > 0);
     const unsigned idx = lit / 2;
-    const unsigned ref = vars[idx].reason;
+    const unsigned ref = get_reason (citten, lit);
     assert (vars[idx].level);
     klause *c = 0;
     if (ref != INVALID)
