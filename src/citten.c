@@ -2060,7 +2060,7 @@ int citten_solve (citten *citten) {
   int res = propagate_units (citten);
   unsigned conflict = INVALID;
   while (!res) {
-    if (conflict != INVALID)
+    if (conflict == INVALID)
       conflict = propagate (citten);
     if (citten->terminator &&
         citten->terminator (citten->terminator_data)) {

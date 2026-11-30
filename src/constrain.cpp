@@ -106,7 +106,7 @@ void Internal::citten_notify_new_decision_level (int level) {
   if (level == 1)
     citten_levels.push_back (0);
   citten_levels.push_back (this->level);
-  LOG ("citten_cb_notify_new_decision_level %d START", level);
+  LOG ("citten_cb_notify_new_decision_level %d END", level);
 }
 
 void Internal::init_constraint_cat () {
