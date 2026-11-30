@@ -5253,8 +5253,7 @@ public:
             Call *next_c = calls[j];
             if (next_c->type == CallType::RESET)
               break;
-            if (next_c->type == CallType::DISCONNECT &&
-                !mobical.donot.catching)
+            if (next_c->type == CallType::DISCONNECT)
               break;
             next_c->execute (solver, extendmap, true);
           }

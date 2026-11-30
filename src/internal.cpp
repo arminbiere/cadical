@@ -317,16 +317,15 @@ int Internal::cdcl_loop_with_inprocessing () {
     else if (!external_propagate () || unsat) { // external propagation
       if (unsat)
         continue;
-      else
+      else if (conflict)
         analyze ();
+      else
+        assert (false);
     } else if (satisfied ()) { // found model
-      if (!external_check_solution () || unsat) {
-        if (unsat)
-          continue;
-        else
-          analyze ();
-      } else if (satisfied ())
-        res = 10;
+      if (external_check_solution ())
+        assert (satisfied ()), res = 10;
+      else if (!unsat && conflict)
+        analyze ();
     } else if (search_limits_hit ())
       break;                               // decision or conflict limit
     else if (terminated_asynchronously ()) // externally terminated
@@ -395,16 +394,15 @@ int Internal::propagate_assumptions () {
       } else if (!external_propagate () || unsat) { // external propagation
         if (unsat)
           continue;
-        else
+        else if (conflict)
           analyze ();
+        else
+          assert (false);
       } else if (satisfied ()) { // found model
-        if (!external_check_solution () || unsat) {
-          if (unsat)
-            continue;
-          else
-            analyze ();
-        } else if (satisfied ())
-          res = 10;
+        if (external_check_solution ())
+          assert (satisfied ()), res = 10;
+        else if (!unsat && conflict)
+          analyze ();
       } else if (search_limits_hit ())
         break;                               // decision or conflict limit
       else if (terminated_asynchronously ()) // externally terminated

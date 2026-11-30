@@ -1177,9 +1177,9 @@ bool Internal::external_check_solution () {
     if (num_assigned != assigned || level != level_before ||
         propagated < trail.size ()) {
       // In case an external forced backtracking was performed, the CDCL
-      // loop needs to continue withouth further checks of the model.
+      // loop needs to continue without further checks of the model.
       trail_changed = true;
-      return !conflict;
+      return false;
     }
 
     if (is_consistent) {
@@ -1243,7 +1243,7 @@ bool Internal::external_check_solution () {
     }
   }
 
-  return !conflict;
+  return false;
 }
 
 /*----------------------------------------------------------------------------*/
