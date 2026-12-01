@@ -591,6 +591,9 @@ int Solver::declare_one_more_variable () {
   REQUIRE_VALID_OR_SOLVING_STATE ();
   if (state () != SOLVING)
     transition_to_steady_state ();
+  if (state () == SOLVING && external->propagator)
+    // propagator more probably declares only used things
+    external->reset_extended (); 
   int new_max_var = external->max_var + 1;
   external->init (new_max_var);
   LOG_API_CALL_END ("declare_var");
