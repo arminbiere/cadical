@@ -1319,10 +1319,6 @@ static void analyze (citten *citten, unsigned conflict) {
   assert (EMPTY_STACK (citten->resolved));
   assert (EMPTY_STACK (citten->klause));
   PUSH_STACK (citten->klause, INVALID);
-  const unsigned analyze_level = conflict_level (citten, conflict);
-  assert (analyze_level <= citten->level);
-  if (analyze_level < citten->level)
-    backtrack (citten, analyze_level);
   unsigned reason = conflict;
   value *marks = citten->marks;
   const kar *const vars = citten->vars;
@@ -2175,6 +2171,10 @@ int citten_solve (citten *citten) {
       break;
     }
     if (conflict != INVALID) {
+      const unsigned analyze_level = conflict_level (citten, conflict);
+      assert (analyze_level <= citten->level);
+      if (analyze_level < citten->level)
+        backtrack (citten, analyze_level);
       if (citten->level) {
         analyze (citten, conflict);
         conflict = INVALID;
