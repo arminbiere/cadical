@@ -504,12 +504,19 @@ int Internal::decide_constraint () {
   int cat_res = citten_status (constraint_cat);
   if (!cat_res) {
     cat_res = constraints_solve ();
+    // wrong!
+    // assert (cat_res != 10 || !is_constraint_level (level));
     if (compute_diverged_constraint (cat_res)) {
       stats.constraints_diverged++;
       return 0;
     }
   }
   // assert (cat_res);
+  if (unsat) {
+    LOG (conclusion, "conclusion");
+    // do not "return 20" as this would set marked_failed
+    return 0;
+  }
   if (terminated_asynchronously ())
     return 0;
   else if (!is_constraint_level (level))

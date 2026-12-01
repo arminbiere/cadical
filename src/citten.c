@@ -351,9 +351,11 @@ static void log_literals (citten *citten, unsigned *lits, unsigned size,
   for (unsigned i = 0; i < size; i++) {
     const unsigned lit = lits[i];
     printf (" %u", lit);
-    const value value = values[lit];
-    if (value)
-      printf ("@%u=%d", vars[lit / 2].level, (int) value);
+    if (lit != INVALID) {
+      const value value = values[lit];
+      if (value)
+        printf ("@%u=%d", vars[lit / 2].level, (int) value);
+    }
   }
   fputc ('\n', stdout);
   fflush (stdout);
@@ -1293,6 +1295,23 @@ static void completely_backtrack_to_root_level (citten *citten) {
   reset_implicant (citten);
 }
 
+static unsigned conflict_level (citten *citten, unsigned conflict) {
+  assert (conflict != INVALID);
+  assert (conflict != EXTERNAL_REASON);
+  const kar *const vars = citten->vars;
+  klause *c = dereference_klause (citten, conflict);
+  unsigned level = 0;
+  for (all_literals_in_klause (lit, c)) {
+    assert (citten->values[lit] < 0);
+    const unsigned idx = lit / 2;
+    const kar *const v = vars + idx;
+    const unsigned tmp = v->level;
+    if (tmp > level)
+      level = tmp;
+  }
+  return level;
+}
+
 static void analyze (citten *citten, unsigned conflict) {
   assert (citten->level);
   assert (citten->inconsistent == INVALID);
@@ -1300,6 +1319,10 @@ static void analyze (citten *citten, unsigned conflict) {
   assert (EMPTY_STACK (citten->resolved));
   assert (EMPTY_STACK (citten->klause));
   PUSH_STACK (citten->klause, INVALID);
+  const unsigned analyze_level = conflict_level (citten, conflict);
+  assert (analyze_level <= citten->level);
+  if (analyze_level < citten->level)
+    backtrack (citten, analyze_level);
   unsigned reason = conflict;
   value *marks = citten->marks;
   const kar *const vars = citten->vars;
@@ -1341,22 +1364,82 @@ static void analyze (citten *citten, unsigned conflict) {
       assert (BEGIN_STACK (citten->trail) < p);
       uip = *--p;
     } while (!marks[idx = uip / 2]);
-    assert (open);
+    LOGLITS (BEGIN_STACK (citten->klause), SIZE_STACK (citten->klause),
+             "klause");
     if (!--open)
+      break;
+    // underflow
+    if (open == INVALID)
       break;
     assert (uip / 2 == idx);
     reason = get_reason (citten, uip);
   }
-  const unsigned not_uip = uip ^ 1;
-  LOG ("first UIP %u jump level %u size %u", not_uip, jump, size);
-  POKE_STACK (citten->klause, 0, not_uip);
-  bump (citten);
-  CLEAR_STACK (citten->analyzed);
-  const unsigned learned_ref = new_learned_klause (citten);
-  CLEAR_STACK (citten->resolved);
-  CLEAR_STACK (citten->klause);
-  backtrack (citten, jump);
-  assign (citten, not_uip, learned_ref);
+  if (!open) {
+    const unsigned not_uip = uip ^ 1;
+    LOG ("first UIP %u jump level %u size %u", not_uip, jump, size);
+    POKE_STACK (citten->klause, 0, not_uip);
+    bump (citten);
+    CLEAR_STACK (citten->analyzed);
+    const unsigned learned_ref = new_learned_klause (citten);
+    CLEAR_STACK (citten->resolved);
+    CLEAR_STACK (citten->klause);
+    backtrack (citten, jump);
+    assign (citten, not_uip, learned_ref);
+  } else {
+    assert (open == INVALID);
+    // failed conflict analysis due to out-of-order external assignment.
+    // backtrack and fix current reason
+    CLEAR_STACK (citten->analyzed);
+    CLEAR_STACK (citten->resolved);
+    CLEAR_STACK (citten->klause);
+    klause *c = dereference_klause (citten, reason);
+    jump = 0;
+    unsigned not_uip = INVALID;
+    for (all_literals_in_klause (lit, c)) {
+      const unsigned idx = lit / 2;
+      if (citten->values[lit] > 0) {
+        not_uip = lit;
+        continue;
+      }
+      const kar *const v = vars + idx;
+      const unsigned tmp = v->level;
+      assert (tmp < level);
+      if (tmp > jump) {
+        jump = tmp;
+      }
+    }
+    if (not_uip != INVALID) {
+      backtrack (citten, jump);
+      assign (citten, not_uip, reason);
+    } else {
+      bool assigning = false;
+      backtrack (citten, jump - 1);
+      jump = 0;
+      for (all_literals_in_klause (lit, c)) {
+        const unsigned idx = lit / 2;
+        if (!citten->values[lit]) {
+          if (assigning) {
+            not_uip = INVALID;
+            assigning = false;
+            break;
+          }
+          not_uip = lit;
+          assigning = true;
+          continue;
+        }
+        const kar *const v = vars + idx;
+        const unsigned tmp = v->level;
+        assert (tmp <= level);
+        if (tmp > jump) {
+          jump = tmp;
+        }
+      }
+      if (assigning) {
+        assert (not_uip != INVALID);
+        assign (citten, not_uip, reason);
+      }
+    }
+  }
 }
 
 static void failing (citten *citten) {
@@ -1394,8 +1477,9 @@ static void failing (citten *citten) {
     failed = first_failed;
   assert (failed != INVALID);
   const unsigned failed_idx = failed / 2;
+  const unsigned not_failed = failed ^ 1;
   const kar *const failed_var = vars + failed_idx;
-  const unsigned failed_reason = get_reason (citten, failed);
+  const unsigned failed_reason = get_reason (citten, not_failed);
   LOG ("first failed assumption %u", failed);
   citten->failed[failed] = true;
 
@@ -1407,7 +1491,6 @@ static void failing (citten *citten) {
     return;
   }
 
-  const unsigned not_failed = failed ^ 1;
   if (failed_clashing != INVALID) {
     LOG ("clashing with negated assumption %u", not_failed);
     citten->failed[not_failed] = true;
@@ -1797,16 +1880,20 @@ static unsigned external_propagate (citten *citten) {
   while (conflict == INVALID && (propagation = propagator->cb_propagate (
                                      propagator->state, citten->level))) {
     const unsigned ilit = import_literal (citten, int2u (propagation));
-    LOG ("external propagation %i=%u", propagation, ilit);
     // assert (values[ilit] <= 0);
-    if (values[ilit] > 0)
+    if (values[ilit] > 0) {
+      LOG ("external propagation %i=%u already assigned", propagation,
+           ilit);
       continue;
-    else if (!values[ilit]) {
+    } else if (!values[ilit]) {
+      LOG ("external propagation %i=%u unassigned", propagation, ilit);
       assign (citten, ilit, EXTERNAL_REASON);
       conflict = propagate (citten);
-    } else
-      assert (values[ilit] < 0),
-          conflict = add_external_reason_clause (citten, ilit);
+    } else {
+      LOG ("external propagation %i=%u conflicting", propagation, ilit);
+      assert (values[ilit] < 0);
+      conflict = add_external_reason_clause (citten, ilit);
+    }
   }
   return conflict;
 }

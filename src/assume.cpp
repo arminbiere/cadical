@@ -536,8 +536,8 @@ void Internal::conclude_unsat () {
   LOG ("conclude UNSAT");
   concluded = true;
   if (unsat)
-    assert (marked_failed && conclusion.size () == 1 &&
-            conclusion.back () == unsat);
+    assert (marked_failed),
+        assert (conclusion.size () == 1 && conclusion.back () == unsat);
   else if (!marked_failed) {
     assert (conclusion.empty ());
     failing ();

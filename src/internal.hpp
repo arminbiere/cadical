@@ -277,12 +277,15 @@ struct Internal {
   vector<int> constraint_unsat; // variables of the constraints
   vector<int> constraint_fixed; // variables of the constraints
   vector<int> failing_assumptions;
-  vector<int> citten_levels;
+  vector<Level> citten_levels;
+  vector<int> citten_trail;
+  vector<int> citten_reverse_levels;
   size_t constraints_without_assumptions = 0;
   size_t last_constraint_idx = 0;
   size_t size_implicant = 0;
   size_t failing_constraint_idx = 0;
   size_t last_shared_constraint = 0;
+  size_t citten_propagated = 0;
   int constraint_conflict = 0;
   bool unit_constraint_vars;
   unordered_map<int64_t, bool> constraint_fail; // failing constraints

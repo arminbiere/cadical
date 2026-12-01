@@ -8,7 +8,8 @@ namespace CaDiCaL {
 
 extern "C" {
 static int cat_terminate (void *data) {
-  return ((Internal *) data)->terminated_asynchronously ();
+  return ((Internal *) data)->unsat ||
+         ((Internal *) data)->terminated_asynchronously ();
 };
 
 static int c_cb_propagate (void *state, int level) {
@@ -31,8 +32,39 @@ static void c_notify_new_decision_level (void *state, int level) {
 }
 }
 
-int Internal::citten_cb_propagate (int level) {
+int Internal::citten_cb_propagate (int) {
   LOG ("citten_cb_propagate START");
+  while (!unsat && !constraint_conflict &&
+         citten_propagated < citten_trail.size ()) {
+    const int lit = citten_trail[citten_propagated++];
+    LOG ("citten_cb_propagate citten_trail[%zd] = %s", citten_propagated,
+         LOGLIT (lit));
+    assert (citten_current_value (constraint_cat, lit) > 0);
+    if (val (lit) > 0) {
+      LOG ("citten_cb_propagate already satisfied %d", lit);
+    } else if (val (lit) < 0) {
+      LOG ("citten_cb_propagate falsified %d", lit);
+      constraint_conflict = -lit;
+    } else {
+      LOG ("citten_cb_propagate decide %d", lit);
+      assert (citten_reverse_levels.size () == (size_t) level);
+      citten_reverse_levels.push_back (citten_propagated - 1);
+      search_assume_decision (lit);
+      while (!unsat && !propagate ())
+        analyze ();
+      if ((size_t) level < citten_reverse_levels.size ()) {
+        citten_propagated = citten_reverse_levels[level];
+        citten_reverse_levels.resize (level);
+      }
+    }
+  }
+  if (unsat)
+    return 0;
+  if (constraint_conflict) {
+    LOG ("citten_cb_propagate RETURN conflict %d", constraint_conflict);
+    assert (val (constraint_conflict) > 0);
+    return constraint_conflict;
+  }
   int res = 0;
   while (last_shared_constraint < trail.size ()) {
     int tmp = trail[last_shared_constraint++];
@@ -43,12 +75,15 @@ int Internal::citten_cb_propagate (int level) {
     res = tmp;
     break;
   }
-  LOG ("citten_cb_propagate RETURN %d", res);
+  LOG ("citten_cb_propagate RETURN %s", LOGLIT (res));
+  assert (!res || val (res) > 0);
   return res;
 }
+
 int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
                                                unsigned *id) {
   LOG ("citten_cb_add_reason_clause_lit %d START", external_propagation);
+  assert (val (external_propagation) > 0);
   if (!clause.size ()) {
     analyze_failing_constraint (-external_propagation, false);
     assert (!failing_constraint_idx);
@@ -70,47 +105,29 @@ int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
 
 void Internal::citten_notify_assignment (int external_literal) {
   LOG ("citten_cb_notify_assignment %d START", external_literal);
-BEGIN:
-  if (constraint_conflict) {
-    LOG ("citten_cb_notify_assignment %d END (already conflicting)",
-         external_literal);
-    return;
-  }
-  if (val (external_literal) > 0) {
-    LOG ("citten_cb_notify_assignment %d END (already assigned)",
-         external_literal);
-    return;
-  }
-  if (val (external_literal) < 0) {
-    constraint_conflict = external_literal;
-    LOG ("citten_cb_notify_assignment %d END (falsified)",
-         external_literal);
-    return;
-  }
-  assert (!val (external_literal));
-  search_assume_decision (external_literal);
-  while (!propagate ()) {
-    analyze ();
-  }
-  LOG ("citten_cb_notify_assignment %d LOOP", external_literal);
-  goto BEGIN;
+  citten_trail.push_back (external_literal);
+  LOG ("citten_cb_notify_assignment %d END", external_literal);
 }
 
 void Internal::citten_notify_backtrack (int level) {
   LOG ("citten_cb_notify_backtrack %d START", level);
+  assert ((size_t) level < citten_levels.size ());
+  backtrack (citten_levels[level].decision);
   constraint_conflict = 0;
-  last_shared_constraint = 0;       // TODO: correct index
-  backtrack (citten_levels[level]); // TODO: correct level
-  while (!propagate ()) {
+  last_shared_constraint = citten_levels[level].seen.trail;
+  citten_propagated = citten_levels[level].trail;
+  citten_trail.resize (citten_propagated);
+  citten_levels.resize (level);
+  while (!unsat && !propagate ())
     analyze ();
-  }
+  citten_reverse_levels.resize (this->level);
   LOG ("citten_cb_notify_backtrack %d END", level);
 }
+
 void Internal::citten_notify_new_decision_level (int level) {
   LOG ("citten_cb_notify_new_decision_level %d START", level);
-  if (level == 1)
-    citten_levels.push_back (0);
-  citten_levels.push_back (this->level);
+  citten_levels.emplace_back (this->level, citten_trail.size ());
+  citten_levels.back ().seen.trail = trail.size ();
   LOG ("citten_cb_notify_new_decision_level %d END", level);
 }
 
@@ -313,6 +330,15 @@ void Internal::reset_constraint () {
   marked_failed = true;
   last_constraint_idx = 0;
   size_implicant = 0;
+
+  // citten propagator state.
+  citten_levels.clear ();
+  citten_trail.clear ();
+  citten_reverse_levels.clear ();
+  assert (!failing_constraint_idx);
+  last_shared_constraint = 0;
+  citten_propagated = 0;
+  constraint_conflict = 0;
 }
 
 void Internal::analyze_failing_constraint (int failed, bool eager) {
@@ -324,7 +350,7 @@ void Internal::analyze_failing_constraint (int failed, bool eager) {
   assert (analyzed.empty ());
   assert (clause.empty ());
   assert (lrat_chain.empty ());
-  assert (!unsat);
+  // assert (!unsat);
 
   assert (val (failed) < 0);
 

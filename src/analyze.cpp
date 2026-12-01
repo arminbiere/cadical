@@ -25,13 +25,13 @@ namespace CaDiCaL {
 void Internal::learn_empty_clause () {
   assert (!unsat);
   build_chain_for_empty ();
-  LOG ("learned empty clause");
   external->check_learned_empty_clause ();
   int64_t id = ++clause_id;
   if (proof) {
     proof->add_derived_empty_clause (id, lrat_chain);
   }
   unsat = id;
+  LOG ("learned empty clause[%" PRId64 "]", unsat);
   marked_failed = true;
   conclusion.push_back (id);
   lrat_chain.clear ();
