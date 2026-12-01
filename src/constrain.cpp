@@ -112,7 +112,9 @@ void Internal::citten_notify_assignment (int external_literal) {
 void Internal::citten_notify_backtrack (int level) {
   LOG ("citten_cb_notify_backtrack %d START", level);
   assert ((size_t) level < citten_levels.size ());
-  backtrack (citten_levels[level].decision);
+  const int backtrack_level = citten_levels[level].decision;
+  if (this->level > backtrack_level)
+    backtrack (backtrack_level);
   constraint_conflict = 0;
   last_shared_constraint = citten_levels[level].seen.trail;
   citten_propagated = citten_levels[level].trail;
