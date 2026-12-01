@@ -657,7 +657,7 @@ BEFORE: // UP force backtrack
   } else {
     check_queue ();
     int decision = ask_decision ();
-    if (is_constraint_level (level)) {
+    if (is_constraint_level (level) || is_assumption_level (level)) {
       // Forced backtrack below pseudo decision levels.
       // So one of the two branches above will handle it.
       goto BEFORE;
