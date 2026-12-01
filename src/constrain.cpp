@@ -43,7 +43,7 @@ int Internal::citten_cb_propagate (int level) {
     res = tmp;
     break;
   }
-  LOG ("citten_propagate RETURN %d", res);
+  LOG ("citten_cb_propagate RETURN %d", res);
   return res;
 }
 int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
@@ -57,6 +57,7 @@ int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
     const int res = clause[failing_constraint_idx++];
     LOG ("citten_cb_add_reason_clause_lit %d RETURN %d",
          external_propagation, res);
+    assert (flags (res).constrained || flags (res).assumed);
     return res;
   }
   *id = clause_id;
@@ -69,6 +70,7 @@ int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
 
 void Internal::citten_notify_assignment (int external_literal) {
   LOG ("citten_cb_notify_assignment %d START", external_literal);
+BEGIN:
   if (constraint_conflict) {
     LOG ("citten_cb_notify_assignment %d END (already conflicting)",
          external_literal);
@@ -86,12 +88,12 @@ void Internal::citten_notify_assignment (int external_literal) {
     return;
   }
   assert (!val (external_literal));
-  while (!val (external_literal)) {
-    search_assume_decision (external_literal);
-    if (!propagate ())
-      analyze ();
+  search_assume_decision (external_literal);
+  while (!propagate ()) {
+    analyze ();
   }
-  LOG ("citten_cb_notify_assignment %d END (loop)", external_literal);
+  LOG ("citten_cb_notify_assignment %d LOOP", external_literal);
+  goto BEGIN;
 }
 
 void Internal::citten_notify_backtrack (int level) {
@@ -99,6 +101,9 @@ void Internal::citten_notify_backtrack (int level) {
   constraint_conflict = 0;
   last_shared_constraint = 0;       // TODO: correct index
   backtrack (citten_levels[level]); // TODO: correct level
+  while (!propagate ()) {
+    analyze ();
+  }
   LOG ("citten_cb_notify_backtrack %d END", level);
 }
 void Internal::citten_notify_new_decision_level (int level) {

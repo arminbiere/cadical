@@ -970,6 +970,15 @@ static unsigned add_external_reason_clause (citten *citten, unsigned ilit) {
   int rlit;
   unsigned id = INVALID;
   unsigneds *klause = &citten->klause;
+  unsigneds tmp_klause = citten->work;
+  assert (EMPTY_STACK (tmp_klause));
+  if (!EMPTY_STACK (*klause)) {
+    citten->work = *klause;
+    *klause = tmp_klause;
+    assert (EMPTY_STACK (citten->klause));
+    assert (!EMPTY_STACK (citten->work));
+  }
+  assert (EMPTY_STACK (*klause));
   while ((rlit = propagator->cb_add_reason_clause_lit (propagator->state,
                                                        elit, &id))) {
     const unsigned klit = import_literal (citten, int2u (rlit));
@@ -978,6 +987,13 @@ static unsigned add_external_reason_clause (citten *citten, unsigned ilit) {
   assert (id != INVALID);
   unsigned res = new_original_klause (citten, id);
   CLEAR_STACK (*klause);
+  if (!EMPTY_STACK (citten->work)) {
+    tmp_klause = *klause;
+    *klause = citten->work;
+    citten->work = tmp_klause;
+    assert (!EMPTY_STACK (citten->klause));
+    assert (EMPTY_STACK (citten->work));
+  }
   return res;
 }
 
@@ -1100,6 +1116,8 @@ static inline void assign (citten *citten, unsigned lit, unsigned reason) {
   v->level = citten->level;
   if (!v->level) {
     assert (reason != INVALID);
+    if (reason == EXTERNAL_REASON)
+      reason = add_external_reason_clause (citten, lit);
     klause *c = dereference_klause (citten, reason);
     if (c->size > 1) {
       if (citten->antecedents) {
@@ -1496,6 +1514,7 @@ static void flush_trail (citten *citten) {
   LOG ("flushing %zu root-level literals from trail", SIZE_STACK (*trail));
   assert (!citten->level);
   citten->propagated = 0;
+  citten->notified = 0;
   CLEAR_STACK (*trail);
 }
 
