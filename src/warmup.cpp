@@ -212,8 +212,10 @@ int Internal::warmup_decide_assumptions () {
   int res = 0;
   if (is_assumption_level (level)) {
     res = decide_assumption ();
+    /*
   } else if (is_constraint_level (level)) {
     res = decide_constraint ();
+    */
   } else {
     assert (false);
   }
@@ -268,7 +270,7 @@ int Internal::decide_and_propagate_all_assumptions (
       */
       break;
     } else {
-      if (!is_constraint_level (level))
+      if (!is_assumption_level (level))
         break;
       notify_assignments ();
       res = decide ();
@@ -321,7 +323,7 @@ int Internal::warmup () {
   // at all (not even the `backtrack ()` at the end). Also, we cannot not
   // ignore conflicts at all, meaning that we cannot use our special
   // propagation function, even if it could counts ticks.
-  while (!res && !conflict && is_constraint_level (level) &&
+  while (!res && !conflict && is_assumption_level (level) &&
          num_assigned < (size_t) max_var) {
     assert (num_assigned < (size_t) max_var);
     res = warmup_decide_assumptions ();
