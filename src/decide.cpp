@@ -530,6 +530,8 @@ int Internal::decide_constraint () {
   PROFILE_SCOPE (constraintsdecide)
   assert (cat_res == 10 || cat_res == 11);
   LOG ("using citten model");
+  if (is_assumption_level (level))
+    return decide_assumption ();
   bool all_constraints_assigned = true;
   // TODO: re-ordering based on decisions?
   // TODO: keep last constraint_var index to skip part of the loop.
