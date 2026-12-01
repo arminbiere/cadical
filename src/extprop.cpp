@@ -223,14 +223,18 @@ void Internal::renotify_full_trail_between_trail_pos (
   if (start_new_level) {
     if (assigned.size ()) {
       LOG_INTERACTION_FOR (notify_assignment_batch, (int) assigned.size ());
+      observe_change_allowed = false;
       external->propagator->notify_assignment (assigned);
+      observe_change_allowed = true;
       LOG_INTERACTION_END_FOR (notify_assignment_batch,
                                (int) assigned.size ());
     }
     assigned.clear ();
     notified_level++;
     LOG_INTERACTION_FOR (notify_new_decision_level, notified_level);
+    observe_change_allowed = false;
     external->propagator->notify_new_decision_level ();
+    observe_change_allowed = true;
     LOG_INTERACTION_END_FOR (notify_new_decision_level, notified_level);
   }
   for (; j < end_level; ++j) {
@@ -257,7 +261,9 @@ void Internal::renotify_full_trail_between_trail_pos (
 
   if (assigned.size ()) {
     LOG_INTERACTION_FOR (notify_assignment_batch, (int) assigned.size ());
+    observe_change_allowed = false;
     external->propagator->notify_assignment (assigned);
+    observe_change_allowed = true;
     LOG_INTERACTION_END_FOR (notify_assignment_batch,
                              (int) assigned.size ());
   }
@@ -1253,7 +1259,6 @@ bool Internal::external_check_solution () {
 void Internal::notify_assignments () {
   if (!external_prop || external_prop_is_lazy || private_steps)
     return;
-
   const size_t end_of_trail = trail.size ();
 
   if (notified >= end_of_trail)
@@ -1284,7 +1289,9 @@ void Internal::notify_assignments () {
   if (!notification_trail.empty ()) {
     LOG_INTERACTION_FOR (notify_assignment_batch,
                          (int) notification_trail.size ());
+    observe_change_allowed = false;
     external->propagator->notify_assignment (notification_trail);
+    observe_change_allowed = true;
     LOG_INTERACTION_END_FOR (notify_assignment_batch,
                              (int) notification_trail.size ());
     notification_trail.clear ();
@@ -1309,7 +1316,9 @@ void Internal::notify_decision () {
   notify_assignments ();
   notified_level = level;
   LOG_INTERACTION_FOR (notify_new_decision_level, level);
+  observe_change_allowed = false;
   external->propagator->notify_new_decision_level ();
+  observe_change_allowed = true;
   LOG_INTERACTION_END_FOR (notify_new_decision_level, level);
 }
 
@@ -1322,7 +1331,9 @@ void Internal::notify_backtrack (size_t new_level) {
     return;
   assert ((size_t) notified_level > new_level);
   LOG_INTERACTION_FOR (notify_backtrack, (int) new_level);
+  observe_change_allowed = false;
   external->propagator->notify_backtrack (new_level);
+  observe_change_allowed = true;
   LOG_INTERACTION_END_FOR (notify_backtrack, (int) new_level);
   notified_level = new_level;
 }

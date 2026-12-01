@@ -1280,6 +1280,8 @@ void Solver::add_observed_var (int idx) {
   REQUIRE_VALID_MOLTEN_LIT (idx);
   REQUIRE (external->propagator,
            "can not observe variables without a connected propagator");
+  REQUIRE (internal->observe_change_allowed, 
+           "not allowed to observe new variable in that state of the solver.");
   REQUIRE (abs (idx) > external->max_var ||
                (!external->marked (external->witness, abs (idx)) &&
                 !external->marked (external->witness, -abs (idx))),
@@ -1296,6 +1298,8 @@ void Solver::remove_observed_var (int idx) {
   REQUIRE_VALID_LIT (idx);
   REQUIRE (external->propagator,
            "can not unobserve variables without a connected propagator");
+  REQUIRE (internal->observe_change_allowed, 
+           "not allowed to unobserve variables in that state of the solver.");
   REQUIRE (!internal->level || external->fixed (idx) ||
                !external->observed (idx) || !external->current_val (idx) ||
                !internal->conflict,
@@ -1312,6 +1316,8 @@ void Solver::reset_observed_vars () {
   REQUIRE (
       external->propagator,
       "can not reset observed variables without a connected propagator");
+  REQUIRE (internal->observe_change_allowed, 
+      "not allowed to unobserve variables in that state of the solver.");
   if (state () != SOLVING)
     transition_to_steady_state ();
   external->reset_observed_vars ();
