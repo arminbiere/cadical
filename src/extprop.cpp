@@ -1137,16 +1137,12 @@ bool Internal::external_check_solution () {
       break;
     LOG ("Final check by external propagator is invoked.");
     stats.up_cb_check_model++;
-    external->reset_extended ();
-    external->extend ();
-
-    assert (notify_model_trail.empty ());
 
     // Here the variables must be filtered by external->is_observed,
     // because fixed variables are internally not necessarily observed
     // anymore.
     if (trail_changed) {
-
+      notify_model_trail.clear();
       external->reset_extended ();
       external->extend ();
       // printf ("trail changed %b\n", trail_changed);
@@ -1176,7 +1172,9 @@ bool Internal::external_check_solution () {
     bool is_consistent =
         external->propagator->cb_check_found_model (notify_model_trail);
     LOG_INTERACTION_RETURN (cb_check_found_model, is_consistent);
-    notify_model_trail.clear ();
+    // We do not delete the model, in case the trail does not change, we 
+    // need to re-send it to the propagator
+    //notify_model_trail.clear ();
     stats.up_cb++;
     forced_backt_allowed = false;
 
@@ -1206,7 +1204,7 @@ bool Internal::external_check_solution () {
       level_before = level;
       assigned = num_assigned;
       add_external_clause (0);
-      bool trail_changed =
+      trail_changed =
           (num_assigned != assigned || level != level_before ||
            propagated < trail.size ());
       added_new_clauses = true;
