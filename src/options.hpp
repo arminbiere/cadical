@@ -79,7 +79,7 @@ OPTION( constraintbump,       1,  0,  2,0,0,1, "bump citten literals (1=based on
 OPTION( constrainteager,      1,  0,  1,0,0,1, "eager communication of units") \
 OPTION( constraintflip,       1,  0,  1,0,0,1, "try to flip citten model to resolve conflicts") \
 OPTION( constraintphase,      1,  0,  2,0,0,1, "suggest citten phases according to learned clauses (2 = initial clauses too)") \
-OPTION( constraintprime,      1,  0,  2,0,0,1, "try to shorten citten model (2=by construction)") \
+OPTION( constraintprime,      1,  0,  1,0,0,1, "try to shorten citten model (2=broken)") \
 OPTION( constraintrestart,    0,  0,  1,0,0,1, "do not reuse citten model on level 0") \
 OPTION( constraintsort,       1,  0,  2,0,0,1, "sort constraint variables (2=reverse)") \
 OPTION( cover,                0,  0,  1,0,1,1, "covered clause elimination") \
