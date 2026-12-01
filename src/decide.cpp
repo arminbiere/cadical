@@ -519,13 +519,13 @@ int Internal::decide_constraint () {
   }
   if (terminated_asynchronously ())
     return 0;
-  else if (!is_constraint_level (level))
-    return 0;
   if (cat_res == 20) { // unsat
     LOG ("constraints falsified");
     unsat_constraint = true;
     return 20;
   } else if (!cat_res)
+    return 0;
+  else if (!is_constraint_level (level))
     return 0;
   PROFILE_SCOPE (constraintsdecide)
   assert (cat_res == 10 || cat_res == 11);
