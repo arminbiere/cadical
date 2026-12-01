@@ -37,12 +37,13 @@ void Internal::assume_analyze_literal (int lit) {
       return 0;
     f.seen = true;
     analyzed.push_back (lit);
-    Var &v = var (lit);
+    
     assert (val (lit) < 0);
-    if (v.reason == external_reason) {
-      v.reason = learn_external_reason_clause (-lit, 0, true);
-      assert (v.reason || !v.level);
+    if (var (lit).reason == external_reason) {
+      var (lit).reason = learn_external_reason_clause (-lit, 0, true);
+      assert (var (lit).reason || !var (lit).level);
     }
+    Var &v = var (lit);
     assert (v.reason != external_reason);
     if (!v.level) {
       int64_t id = unit_id (-lit);
@@ -137,8 +138,10 @@ void Internal::failing () {
       if (failed_clashing)
         continue;
       if (v.reason == external_reason) {
+        Clause *res = learn_external_reason_clause (-lit);
+        // external learn might reallocates vtab, keep the order here
         Var &ev = var (lit);
-        ev.reason = learn_external_reason_clause (-lit);
+        ev.reason = res;
         if (!ev.reason) {
           ev.level = 0;
           failed_unit = lit;
@@ -161,14 +164,14 @@ void Internal::failing () {
           break;
         }
       }
-      assert (v.reason != external_reason);
-      if (!v.reason) {
+      assert (var (lit).reason != external_reason);
+      if (!var (lit).reason) {
         failed_clashing = lit;
         efailed = elit;
-      } else if (!first_failed || v.level < failed_level) {
+      } else if (!first_failed || var (lit).level < failed_level) {
         first_failed = lit;
         efailed = elit;
-        failed_level = v.level;
+        failed_level = var (lit).level;
       }
     }
 
@@ -292,21 +295,26 @@ void Internal::failing () {
       while (next < analyzed.size ()) {
         const int lit = analyzed[next++];
         assert (val (lit) > 0);
-        Var &v = var (lit);
-        if (!v.level)
+        Var *v = &var (lit);
+        if (!v->level)
           continue;
-        if (v.reason == external_reason) {
-          v.reason = learn_external_reason_clause (lit, 0, true);
-          if (!v.reason) {
-            v.level = 0;
+        if (v->reason == external_reason) {
+          int64_t before = stats.enlarge;
+          Clause *res = learn_external_reason_clause (lit, 0, true);
+          if (before < stats.enlarge) {
+            v = &var(lit);
+          }
+          v->reason = res;
+          if (!v->reason) {
+            v->level = 0;
             continue;
           }
         }
-        assert (v.reason != external_reason);
-        if (v.reason) {
-          assert (v.level);
-          LOG (v.reason, "analyze reason");
-          for (const auto &other : *v.reason) {
+        assert (v->reason != external_reason);
+        if (v->reason) {
+          assert (v->level);
+          LOG (v->reason, "analyze reason");
+          for (const auto &other : *v->reason) {
             Flags &f = flags (other);
             if (f.seen)
               continue;
@@ -328,11 +336,11 @@ void Internal::failing () {
     } else if (!unsat_constraint) { // LRAT for case (3)
       assert (clause.size () == 1);
       const int lit = clause[0];
-      Var &v = var (lit);
-      assert (v.reason);
-      if (v.reason == external_reason) { // does this even happen?
-        v.reason = learn_external_reason_clause (lit, 0, true);
+      assert (var (lit).reason);
+      if (var (lit).reason == external_reason) { // does this even happen?
+        var (lit).reason = learn_external_reason_clause (lit, 0, true);
       }
+      Var &v = var (lit);
       assert (v.reason != external_reason);
       if (v.reason)
         assume_analyze_reason (lit, v.reason);

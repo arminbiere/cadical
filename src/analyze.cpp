@@ -274,14 +274,18 @@ inline void Internal::bump_clause (Clause *c) {
 inline void Internal::analyze_literal (int lit, int &open,
                                        int &resolvent_size,
                                        int &antecedent_size) {
-  assert (lit);
-  Var &v = var (lit);
-  Flags &f = flags (lit);
 
-  if (!v.level) {
-    if (f.seen || !lrat)
+  // vtab might get reallocated during learn_external_clause call,
+  // use pointers instead of references here.
+
+  assert (lit);
+  Var *v = &var (lit);
+  Flags *f = &flags (lit);
+
+  if (!v->level) {
+    if (f->seen || !lrat)
       return;
-    f.seen = true;
+    f->seen = true;
     unit_analyzed.push_back (lit);
     assert (val (lit) < 0);
     int64_t id = unit_id (-lit);
@@ -289,22 +293,31 @@ inline void Internal::analyze_literal (int lit, int &open,
     return;
   }
   ++antecedent_size;
-  if (f.seen)
+  if (f->seen)
     return;
+  
 
   // before marking as seen, get reason and check for missed unit
 
   assert (val (lit) < 0);
-  assert (v.level <= level);
-  if (v.reason == external_reason) {
+  assert (v->level <= level);
+  if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
-    v.reason = learn_external_reason_clause (-lit, 0, true);
-    if (!v.reason) { // actually a unit
+    int64_t before = stats.enlarge;
+    Clause* res = learn_external_reason_clause (-lit, 0, true);
+    if (before < stats.enlarge) {
+      v = &var(lit);
+      f = &flags(lit);
+    }
+    
+    v->reason = res;
+
+    if (!v->reason) { // actually a unit
       --antecedent_size;
       LOG ("%d unit after explanation", -lit);
       if (!lrat)
         return;
-      f.seen = true;
+      f->seen = true;
       unit_analyzed.push_back (lit);
       assert (val (lit) < 0);
       const unsigned uidx = vlit (-lit);
@@ -315,22 +328,22 @@ inline void Internal::analyze_literal (int lit, int &open,
     }
   }
 
-  f.seen = true;
+  f->seen = true;
   analyzed.push_back (lit);
 
-  assert (v.reason != external_reason);
-  if (v.level < level)
+  assert (v->reason != external_reason);
+  if (v->level < level)
     clause.push_back (lit);
-  Level &l = control[v.level];
+  Level &l = control[v->level];
   if (!l.seen.count++) {
-    LOG ("found new level %d contributing to conflict", v.level);
-    levels.push_back (v.level);
+    LOG ("found new level %d contributing to conflict", v->level);
+    levels.push_back (v->level);
   }
-  if (v.trail < l.seen.trail)
-    l.seen.trail = v.trail;
+  if (v->trail < l.seen.trail)
+    l.seen.trail = v->trail;
   ++resolvent_size;
-  LOG ("analyzed literal %d assigned at level %d", lit, v.level);
-  if (v.level == level)
+  LOG ("analyzed literal %d assigned at level %d", lit, v->level);
+  if (v->level == level)
     open++;
 }
 

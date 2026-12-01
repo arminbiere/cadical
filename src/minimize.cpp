@@ -17,46 +17,53 @@ namespace CaDiCaL {
 bool Internal::minimize_literal (int lit, int depth) {
   LOG ("attempt to minimize lit %d at depth %d", lit, depth);
   assert (val (lit) > 0);
-  Flags &f = flags (lit);
-  Var &v = var (lit);
-  if (!v.level || f.removable || f.keep)
+  Flags *f = &flags (lit);
+  Var *v = &var (lit);
+  if (!v->level || f->removable || f->keep)
     return true;
-  if (!v.reason || f.poison || v.level == level)
+  if (!v->reason || f->poison || v->level == level)
     return false;
-  const Level &l = control[v.level];
+  const Level &l = control[v->level];
   if (!depth && l.seen.count < 2)
     return false; // Don Knuth's idea
-  if (v.trail <= l.seen.trail)
+  if (v->trail <= l.seen.trail)
     return false; // new early abort
   if (depth > opts.minimizedepth)
     return false;
   bool res = true;
-  assert (v.reason);
+  assert (v->reason);
   if (opts.minimizeticks) {
     stable ? stats.ticks_search_stable++ : stats.ticks_search_unstable++;
     stats.ticks++;
   }
-  if (v.reason == external_reason) {
+  if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
-    v.reason = learn_external_reason_clause (lit, 0, true);
-    if (!v.reason) {
-      assert (!v.level);
+    int64_t before = stats.enlarge;
+    Clause *res = learn_external_reason_clause (lit, 0, true);
+    if (before < stats.enlarge) {
+      v = &var(lit);
+      f = &flags(lit);
+    }
+
+    v->reason = res;
+    if (!v->reason) {
+      assert (!v->level);
       return true;
     }
   }
-  assert (v.reason != external_reason);
-  const const_literal_iterator end = v.reason->end ();
+  assert (v->reason != external_reason);
+  const const_literal_iterator end = v->reason->end ();
   const_literal_iterator i;
-  for (i = v.reason->begin (); res && i != end; i++) {
+  for (i = v->reason->begin (); res && i != end; i++) {
     const int other = *i;
     if (other == lit)
       continue;
     res = minimize_literal (-other, depth + 1);
   }
   if (res)
-    f.removable = true;
+    f->removable = true;
   else
-    f.poison = true;
+    f->poison = true;
   minimized.push_back (lit);
   if (!depth) {
     LOG ("minimizing %d %s", lit, res ? "succeeded" : "failed");
