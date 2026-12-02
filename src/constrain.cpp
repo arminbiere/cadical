@@ -113,41 +113,42 @@ void Internal::citten_notify_assignment (int external_literal) {
   LOG ("citten_cb_notify_assignment %d END", external_literal);
 }
 
-void Internal::citten_notify_backtrack (int level) {
+void Internal::citten_notify_backtrack (int citten_level) {
   if (unsat)
     return;
-  LOG ("citten_cb_notify_backtrack %d START", level);
-  assert ((size_t) level < citten_levels.size ());
-  const int backtrack_level = citten_levels[level].decision;
+  LOG ("citten_cb_notify_backtrack %d START", citten_level);
+  assert ((size_t) citten_level < citten_levels.size ());
+  const int backtrack_level = citten_levels[citten_level].decision;
   if (this->level > backtrack_level)
     backtrack (backtrack_level);
   constraint_conflict = 0;
-  last_shared_constraint = citten_levels[level].seen.trail;
+  last_shared_constraint = citten_levels[citten_level].seen.trail;
   // TODO: unnecessary?
-  citten_propagated = citten_levels[level].trail;
+  citten_propagated = citten_levels[citten_level].trail;
   citten_trail.resize (citten_propagated);
-  citten_levels.resize (level);
+  citten_levels.resize (citten_level);
   while (!unsat && !propagate ())
     analyze ();
-  assert ((size_t) citten_reverse_levels[level] <= citten_propagated);
-  citten_propagated = citten_reverse_levels[level];
+  assert ((size_t) citten_reverse_levels[this->level] <= citten_propagated);
+  citten_propagated = citten_reverse_levels[this->level];
+  assert (citten_reverse_levels.size () >= (size_t) this->level);
   citten_reverse_levels.resize (this->level);
-  LOG ("citten_cb_notify_backtrack %d END", level);
+  LOG ("citten_cb_notify_backtrack %d END", citten_level);
 }
 
-void Internal::citten_notify_new_decision_level (int level) {
+void Internal::citten_notify_new_decision_level (int citten_level) {
   if (unsat)
     return;
-  LOG ("citten_cb_notify_new_decision_level %d START", level);
+  LOG ("citten_cb_notify_new_decision_level %d START", citten_level);
   assert (citten_propagated == citten_trail.size ());
   citten_levels.emplace_back (this->level, citten_trail.size ());
   assert (last_shared_constraint == trail.size ());
   citten_levels.back ().seen.trail = trail.size ();
-  assert ((size_t) level == citten_levels.size ());
-  LOG ("citten_levels[%d] = (%d, %d, %d)", level - 1,
+  assert ((size_t) citten_level == citten_levels.size ());
+  LOG ("citten_levels[%d] = (%d, %d, %d)", citten_level - 1,
        citten_levels.back ().decision, citten_levels.back ().trail,
        citten_levels.back ().seen.trail);
-  LOG ("citten_cb_notify_new_decision_level %d END", level);
+  LOG ("citten_cb_notify_new_decision_level %d END", citten_level);
 }
 
 void Internal::init_constraint_cat () {
