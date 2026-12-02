@@ -119,16 +119,20 @@ void Internal::citten_notify_backtrack (int citten_level) {
   LOG ("citten_cb_notify_backtrack %d START", citten_level);
   assert ((size_t) citten_level < citten_levels.size ());
   const int backtrack_level = citten_levels[citten_level].decision;
-  if (this->level > backtrack_level)
-    backtrack (backtrack_level);
   constraint_conflict = 0;
   last_shared_constraint = citten_levels[citten_level].seen.trail;
   // TODO: unnecessary?
   citten_propagated = citten_levels[citten_level].trail;
   citten_trail.resize (citten_propagated);
   citten_levels.resize (citten_level);
+  if (this->level <= backtrack_level) {
+    LOG ("citten_cb_notify_backtrack %d NO BACKTRACK", citten_level);
+    return;
+  }
+  backtrack (backtrack_level);
   while (!unsat && !propagate ())
     analyze ();
+  assert ((size_t) this->level < citten_reverse_levels.size ());
   assert ((size_t) citten_reverse_levels[this->level] <= citten_propagated);
   citten_propagated = citten_reverse_levels[this->level];
   assert (citten_reverse_levels.size () >= (size_t) this->level);
