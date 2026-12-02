@@ -555,6 +555,7 @@ enum CallType : uint64_t {
   DISCONNECT,
   OBSERVE,
   UNOBSERVE,
+  OBSERVEPROP,
   RESET_OBSERVED,
   IS_DECISION,
   IS_WITNESS,
@@ -647,6 +648,7 @@ enum CallType : uint64_t {
   CALL_TYPE_CASE (CONNECT                    , 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0) \
   CALL_TYPE_CASE (DISCONNECT                 , 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0) \
   CALL_TYPE_CASE (OBSERVE                    , 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0) \
+  CALL_TYPE_CASE (OBSERVEPROP                , 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0) \
   CALL_TYPE_CASE (UNOBSERVE                  , 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0) \
   CALL_TYPE_CASE (RESET_OBSERVED             , 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0) \
   CALL_TYPE_CASE (IS_DECISION                , 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0) \
@@ -954,6 +956,7 @@ class Mobical : public Handler {
   friend struct ObserveCall;
   friend struct UnObserveCall;
   friend struct ResetObservedCall;
+  friend struct ObservePropagateCall;
 
   /*----------------------------------------------------------------------*/
 
@@ -2070,6 +2073,23 @@ public:
     assert (mobical.donot.catching || !s->external->observed (lit));
     MLOG ("adding observed " << lit << std::endl);
     s->add_observed_var (lit);
+    observed_map[abs (lit)] = true;
+    return true;
+  }
+
+  bool add_observed_and_propagate (int lit) {
+    if (observed_map[abs (lit)]) {
+      MLOG ("ignore already observed " << lit << std::endl);
+      return false;
+    }
+    if (s->is_witness (lit)) {
+      MLOG ("ignore tainted " << lit << std::endl);
+      return false;
+    }
+    assert (mobical.donot.catching || !value_map[lit]);
+    assert (mobical.donot.catching || !s->external->observed (lit));
+    MLOG ("adding observed and propagate" << lit << std::endl);
+    s->add_and_propagate_observed_var (lit);
     observed_map[abs (lit)] = true;
     return true;
   }
@@ -3501,6 +3521,57 @@ struct ObserveCall : public Call {
   void print (ostream &o) { o << keyword () << ' ' << arg; }
   Call *copy () { return new ObserveCall (arg); }
   const char *keyword () { return "observe"; }
+};
+
+struct ObservePropagateCall : public Call {
+  ObservePropagateCall (int l) : Call (OBSERVEPROP, l) {
+    arg = l;
+  }
+  void execute (Solver *&s, ExtendMap *&extendmap, bool delay = false) {
+    Call::execute (s, extendmap, delay);
+    if (mobical.donot.mock_propagator) {
+      if (delay) {
+        ReplayPropagator *rp =
+            static_cast<ReplayPropagator *> (get_propagator (s));
+        assert (rp);
+        rp->push_action (this);
+      } else {
+#ifdef EXCEPTIONS
+        if (catching ()) {
+          try {
+            extend_map_by (s, extendmap, arg);
+            s->add_and_propagate_observed_var (map_arg (s, extendmap));
+          } catch (std::runtime_error &) {
+            caught ();
+          }
+        } else
+#endif
+          extend_map_by (s, extendmap, arg);
+          s->add_and_propagate_observed_var (map_arg (s, extendmap));
+      }
+    } else if (get_propagator (s)) {
+      assert (!delay);
+      MockPropagator *mp =
+          static_cast<MockPropagator *> (get_propagator (s));
+      assert (mp);
+#ifdef EXCEPTIONS
+      if (catching ()) {
+        try {
+          extend_map_by (s, extendmap, arg);
+          mp->add_observed_and_propagate (map_arg (s, extendmap));
+        } catch (std::runtime_error &) {
+          caught ();
+        }
+      } else
+#endif
+        extend_map_by (s, extendmap, arg);
+        mp->add_observed_and_propagate (map_arg (s, extendmap));
+    } else
+      caught ();
+  }
+  void print (ostream &o) { o << keyword () << ' ' << arg; }
+  Call *copy () { return new ObservePropagateCall (arg); }
+  const char *keyword () { return "observepropagate"; }
 };
 
 struct ForceBacktrackCall : public Call {
@@ -6546,6 +6617,11 @@ void Trace::generate_violating (Random &random) {
     push_back (new ObserveCall (size));
     break;
   }
+  case (CallType::OBSERVEPROP): {
+    const int size = random.pick_int (0, SMALL);
+    push_back (new ObserveCall (size));
+    break;    
+  }
   case (CallType::UNOBSERVE): {
     // TODO: what max size makes sense?
     const int size = random.pick_int (0, SMALL);
@@ -8684,6 +8760,19 @@ void Reader::parse () {
       if (second)
         error ("additional argument '%s' to 'observe'", second);
       c = new ObserveCall (lit);
+    } else if (!strcmp (keyword, "observeprop")) {
+      if (!first)
+        error ("argument to 'observeprop' missing");
+      if (!parse_int_str (first, lit))
+        error ("invalid argument '%s' to 'observeprop'", first);
+      if (!lit || lit == INT_MIN) {
+        if (enforce)
+          error ("invalid argument '%s' to 'observeprop'", first);
+        mobical.warning ("invalid argument '%s' to 'observeprop'", first);
+      }
+      if (second)
+        error ("additional argument '%s' to 'observeprop'", second);
+      c = new ObservePropagateCall (lit);
     } else if (!strcmp (keyword, "unobserve")) {
       if (!first)
         error ("argument to 'unobserve' missing");
@@ -9492,6 +9581,7 @@ void Reader::parse () {
       break;
 
     case CallType::OBSERVE:
+    case CallType::OBSERVEPROP:
     case CallType::UNOBSERVE:
     case CallType::RESET_OBSERVED:
       if (enforce && !connected)
