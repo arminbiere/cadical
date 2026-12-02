@@ -351,10 +351,6 @@ inline void Internal::analyze_literal (int lit, int &open,
 
   f->seen = true;
   analyzed.push_back (lit);
-<<<<<<< HEAD
-
-=======
->>>>>>> a7dd76ad (Propagator out-of-order handling - first prototype)
   assert (v->reason != external_reason);
   if (v->level < level)
     clause.push_back (lit);
