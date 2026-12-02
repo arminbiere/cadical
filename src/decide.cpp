@@ -472,7 +472,7 @@ int Internal::constraints_solve () {
       size_implicant = citten_size_implicant (constraint_cat);
   } else {
     res = citten_solve (constraint_cat);
-    if (res == 10 && opts.constraintprime == 1) {
+    if (!unsat && res == 10 && opts.constraintprime == 1) {
       LOG ("computing citten prime implicant");
       PROFILE_SCOPE (constraintsprime);
       citten_compute_prime_implicant (constraint_cat);
@@ -490,7 +490,7 @@ int Internal::constraints_solve () {
   else if (res == 11)
     stats.constraints_prime++;
   else // citten was terminated
-    assert (terminated_asynchronously ());
+    assert (unsat || terminated_asynchronously ());
   return res;
 }
 
