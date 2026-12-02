@@ -1291,6 +1291,7 @@ static void completely_backtrack_to_root_level (citten *citten) {
   CLEAR_STACK (*trail);
   citten->propagated = 0;
   citten->level = 0;
+  citten->notified = 0;
   check_queue (citten);
   reset_implicant (citten);
 }

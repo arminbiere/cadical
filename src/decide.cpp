@@ -353,60 +353,6 @@ int Internal::decide_assumption () {
 bool Internal::compute_diverged_constraint (int res) {
   if (res == 20 || !res)
     return false;
-  PROFILE_SCOPE (constraintsdiverge);
-  assert (constraint_unsat.empty ());
-  bool backtracked = false;
-  for (auto &lit : constraint_vars) {
-    const auto tmp_kit = citten_signed_value (constraint_cat, lit);
-    const auto tmp_cad = val (lit);
-    if (!tmp_cad)
-      continue;
-    if (tmp_kit == tmp_cad)
-      continue;
-    if (!tmp_kit && is_decision (lit)) {
-      assert (citten_status (constraint_cat) == 11);
-      LOG ("backtracking decision %d (not part of citten implicant)", lit);
-      backtrack (var (lit).level - 1);
-      backtracked = true;
-      continue;
-    }
-    if (!tmp_kit)
-      continue;
-    assert (tmp_kit);
-    assert (tmp_kit == -tmp_cad);
-    if (opts.constraintflip && citten_status (constraint_cat) == 10 &&
-        citten_flip_signed_literal (constraint_cat, lit)) {
-      stats.constraints_flipped++;
-      continue;
-    }
-    constraint_unsat.push_back (lit);
-  }
-  if (constraint_unsat.empty ())
-    return backtracked;
-  int min = 0;
-  for (auto &lit : constraint_unsat)
-    if (!min || var (lit).level < var (min).level ||
-        (var (lit).level == var (min).level &&
-         var (lit).trail < var (min).trail))
-      min = lit;
-  if (!val (min)) {
-    assert (backtracked);
-  } else if (val (min) && is_decision (min)) {
-    backtrack (var (min).level - 1);
-  } else {
-    assert (val (min) && level >= var (min).level);
-    int failed = min;
-    if (val (min) > 0)
-      failed = -failed;
-    analyze_failing_constraint (failed, true);
-    // citten might fix the conflict by changing other parts of the
-    // model so backtracking eagerly is not beneficial
-    /*
-    if (var (min).level)
-      backtrack (var (min).level - 1);
-      */
-  }
-  constraint_unsat.clear ();
   return true;
 }
 
@@ -504,12 +450,6 @@ int Internal::decide_constraint () {
   int cat_res = citten_status (constraint_cat);
   if (!cat_res) {
     cat_res = constraints_solve ();
-    // wrong!
-    // assert (cat_res != 10 || !is_constraint_level (level));
-    if (compute_diverged_constraint (cat_res)) {
-      stats.constraints_diverged++;
-      return 0;
-    }
   }
   // assert (cat_res);
   if (unsat) {
@@ -528,110 +468,45 @@ int Internal::decide_constraint () {
   else if (!is_constraint_level (level))
     return 0;
   PROFILE_SCOPE (constraintsdecide)
-  assert (cat_res == 10 || cat_res == 11);
+  assert (cat_res == 10); // || cat_res == 11);
   LOG ("using citten model");
+  /*
   if (is_assumption_level (level))
     return decide_assumption ();
+    */
   bool all_constraints_assigned = true;
   // TODO: re-ordering based on decisions?
   // TODO: keep last constraint_var index to skip part of the loop.
   int lit = 0; //, last_lit;
-  size_t idx = 0;
-  assert (opts.constraintprime ||
-          last_constraint_idx <= constraint_vars.size ());
-  /* TODO: this is buggy.
-  bool pseudo_level =
-    (size_t) level > assumptions.size () && !control[level].decision;
-  if (false && cat_res == 10 &&
-      last_constraint_idx == constraint_vars.size ()) {
-    if (control[level].decision == 0)
-      idx = last_constraint_idx;
-  } else if (false && cat_res == 10) {
-    const int last_decision = constraint_vars[last_constraint_idx];
-    // TODO: this is not precise due to fake-decisions
-    if (val (last_decision) && var (last_decision).level == level &&
-        is_decision (last_decision))
-      idx = last_constraint_idx;
-  } else if (false && cat_res == 11) {
-    assert (opts.constraintprime);
-    const int last_decision =
-        citten_next_signed_implicant (constraint_cat, idx++);
-    if (val (last_decision) && var (last_decision).level == level &&
-        is_decision (last_decision))
-      idx = last_constraint_idx;
-  }
-  */
-  while (true) { // || !pseudo_level) {
-    if (terminated_asynchronously ()) {
-      all_constraints_assigned = false;
-      break;
-    }
-    if (cat_res == 11) {
-      lit = citten_next_signed_implicant (constraint_cat, idx++);
-      if (!lit) {
-        LOG ("all implicant literals assigned");
-        break;
-      }
-    } else {
-      if (idx >= constraint_vars.size ())
-        break;
-      lit = constraint_vars[idx++];
-    }
-    LOG ("next constraint literal %s", LOGLIT (lit));
-    const signed char tmp = citten_signed_value (constraint_cat, lit);
-    // Ignore redundant variables.
-    // assert (!tmp);
-    if (!tmp) {
-      assert (citten_status (constraint_cat) == 11);
-      continue;
-    }
-    assert (tmp);
-    const signed char tmp_lit = val (lit);
-    int decision = lit;
-    if (tmp < 0)
-      decision = -decision;
-    if (!tmp_lit) {
-      stats.constraints_decided++;
-      assert (!flags (decision).unused ());
-      search_assume_decision (decision);
-      last_constraint_idx = idx;
-      all_constraints_assigned = false;
-      break;
-    } else if (!tmp || tmp_lit == tmp) {
-      LOG ("constraint literal %d already satisfied", lit);
-      continue;
-    } else if (opts.constraintflip &&
-               citten_status (constraint_cat) == 10 &&
-               citten_flip_signed_literal (constraint_cat, lit)) {
-      stats.constraints_flipped++;
-    } else {
-      assert (!is_decision (lit));
-      // this requires that the trail satisfies the current citten
-      // model, otherwise 'analyze_failing_constraint' might generate a
-      // useless clause, leading to a potential infinite loop.
-      assert (tmp_lit == -tmp);
-      LOG ("constraint literal %d falsified", lit);
-      int failed = lit;
-      if (tmp_lit > 0)
-        failed = -failed;
-      analyze_failing_constraint (failed, true);
-      // citten might fix the conflict by changing other parts of the
-      // model so backtracking eagerly is not beneficial
-      /*
-      if (var (lit).level)
-        backtrack (var (lit).level - 1);
-        */
-      all_constraints_assigned = false;
-      PROFILE_SCOPE_EARLY_EXIT (constraintsdecide)
-      break;
-    }
-    idx++;
-  }
-  if (all_constraints_assigned) {
-    last_constraint_idx = constraint_vars.size ();
-    LOG ("added pseudo decision level(s) due to constraints");
+  size_t idx = level;
+  assert (idx < citten_trail.size ());
+  lit = citten_trail[idx++];
+  LOG ("next constraint literal %s", LOGLIT (lit));
+  const signed char tmp = citten_signed_value (constraint_cat, lit);
+  assert (tmp);
+  const signed char tmp_lit = val (lit);
+  int decision = lit;
+  if (tmp < 0)
+    decision = -decision;
+  if (!tmp_lit) {
+    stats.constraints_decided++;
+    assert (!flags (decision).unused ());
+    search_assume_decision (decision);
+  } else if (!tmp || tmp_lit == tmp) {
+    LOG ("constraint literal %d already satisfied", lit);
     new_trail_level (0);
     notify_decision ();
+  } else {
+    assert (!is_decision (lit));
+    // this requires that the trail satisfies the current citten
+    // model, otherwise 'analyze_failing_constraint' might generate a
+    // useless clause, leading to a potential infinite loop.
+    assert (tmp_lit == -tmp);
+    LOG ("constraint literal %d falsified", lit);
+    int failed = lit;
+    if (tmp_lit > 0)
+      failed = -failed;
+    analyze_failing_constraint (failed, true);
   }
   return 0;
 }

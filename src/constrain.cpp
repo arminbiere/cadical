@@ -38,7 +38,7 @@ static void c_notify_new_decision_level (void *state, int level) {
 bool Internal::citten_cb_check_model () {
   LOG ("citten_cb_check_model START");
   // TODO?
-  // LOG ("reset propagator");
+  LOG ("reset propagator");
   LOG ("citten_cb_check_model RETURN true");
   return true;
 }
@@ -62,6 +62,7 @@ int Internal::citten_cb_propagate (int citten_level) {
       assert (citten_reverse_levels.size () == (size_t) level);
       citten_reverse_levels.push_back (citten_propagated - 1);
       new_trail_level (0);
+      notify_decision ();
     } else if (val (lit) < 0) {
       LOG ("citten_cb_propagate falsified %d", lit);
       constraint_conflict = -lit;
