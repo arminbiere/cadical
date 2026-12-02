@@ -116,7 +116,8 @@ void Internal::add_observed_var (int ilit) {
 }
 
 void Internal::add_and_propagate_observed_var (int ilit) {
- assert(false); 
+ assert(false); //POO-TODO: unused at the moment, do we need it?
+ (void) ilit;
 }
 
 /*----------------------------------------------------------------------------*/
@@ -411,7 +412,7 @@ bool Internal::external_propagate () {
         // variable is not assigned, it can be propagated
         if (!level) {
           Clause *res = learn_external_reason_clause (ilit, elit);
-#ifndef LOGGING
+#ifdef LOGGING
           LOG (res, "reason clause of external propagation of %d:", elit);
 #endif
           (void) res;
@@ -432,7 +433,7 @@ bool Internal::external_propagate () {
         int level_before = level;
         size_t assigned = num_assigned;
         Clause *res = learn_external_reason_clause (ilit, elit);
-#ifndef LOGGING
+#ifdef LOGGING
         LOG (res, "reason clause of external propagation of %d:", elit);
 #endif
         (void) res;
@@ -565,8 +566,8 @@ size_t Internal::best_literal_to_watch (int ignore, bool trail_over_level) {
 
     const int other_level = var (other).level;
     const signed char other_value = val (other);
-    const int other_trail = var (other).trail;
-
+    const int other_trail = abs(var (other).trail);
+  
     if (!lit ||                                         // no candidate yet.
         lit_value < other_value ||                      // -1 < 0 < 1
         (lit_value == other_value &&                    // Tie breaker:
@@ -642,7 +643,6 @@ void Internal::add_external_clause (int propagated_elit,
   force_no_backtrack = no_backtrack;
   from_propagator = true;
                               
-  bool lemma_lifting = true;
   int elit = 0;
 #ifndef NCONTRACTS
   bool propagated_lit_found = false;
@@ -679,16 +679,23 @@ void Internal::add_external_clause (int propagated_elit,
     if (elit == propagated_elit)
       propagated_lit_found = true;
 #endif
-
-    CB_REQUIRE (
-        !propagated_elit || elit == propagated_elit ||
-            external->current_val (elit) < 0,
-        "cb_add_reason_clause_lit", elit,
-        "external reason clause must only contain falsified literals");
-
-    if (lemma_lifting) {
-
+    
+    if (propagated_elit && elit != propagated_elit ) {
+#ifdef LOGGING
+      // POO-TODO: check CB requirements here
+      // potential lemma lifting situation
+      int prop_trail = var (external->internalize (propagated_elit)).trail;
+      int elit_trail = var (external->internalize (elit)).trail;
+      LOG("trail position of propagated elit: %d (ilit: %d), of propagating lit: %d",prop_trail,external->internalize (propagated_elit),elit_trail );
+#endif
     } else {
+      CB_REQUIRE (
+          !propagated_elit || elit == propagated_elit ||
+              external->current_val (elit) < 0,
+          "cb_add_reason_clause_lit", elit,
+          "external reason clause must only contain falsified literals");
+
+
       CB_REQUIRE (!propagated_elit || elit == propagated_elit ||
                       external->current_val (propagated_elit) < 0 || !level ||
                       var (external->internalize (elit)).trail <
@@ -737,6 +744,9 @@ void Internal::add_external_clause (int propagated_elit,
 // Recursively calls 'learn_external_reason_clause' to explain every
 // backward reachable externally propagated literal starting from 'ilit'.
 //
+// If 'exteagerrecalc' is off, only the current level's assignments are
+// forced to be explained.
+//
 void Internal::explain_reason (int ilit, Clause *reason, int &open) {
   if (!opts.exteagerreasons)
     return;
@@ -756,11 +766,13 @@ void Internal::explain_reason (int ilit, Clause *reason, int &open) {
       continue;
     assert (val (other) < 0);
     assert (v.level <= level);
-    if (v.reason == external_reason) {
-      v.reason = learn_external_reason_clause (-other, 0, true);
+    if (var (other).reason == external_reason) {
+      Clause *res = learn_external_reason_clause (-other, 0, true);
+      var (other).reason = res;
+      LOG(var (other).reason,"picking new learn external reason for %d",other);
     }
-    if (v.level && v.reason) {
-      f.seen = true;
+    if (var (other).level && var (other).reason) {
+      flags (other).seen = true;
       open++;
     }
   }
@@ -812,7 +824,7 @@ void Internal::explain_external_propagations () {
       break;
   }
   assert (!open);
-
+  
   if (!opts.exteagerrecalc) {
     for (auto lit : seen_lits) {
       Flags &f = flags (lit);
@@ -881,7 +893,6 @@ Clause *Internal::learn_external_reason_clause (int ilit,
                                  // unobserving during conflict
 
   stats.up_cb_prop_explain++;
-
   int elit = 0;
   if (!falsified_elit) {
     assert (!fixed (ilit));
@@ -904,12 +915,22 @@ Clause *Internal::learn_external_reason_clause (int ilit,
     // step, the order does not matter, the reason simply supposed to be a
     // falsified clause.
     const int propagated_ilit = ilit;
-    for (auto const reason_ilit : *newest_clause) {
-      assert (var (reason_ilit).trail <= var (propagated_ilit).trail);
+
+    if (var (propagated_ilit).trail >= 0) {
+      for (auto const reason_ilit : *newest_clause) {
+        assert (var (reason_ilit).trail <= var (propagated_ilit).trail);
+      }
+    } else {
+      // We are in conflict analysis and lemma lifting introduced some poo
+      assert(conflict);
+      for (auto const reason_ilit : *newest_clause) {
+        LOG("*** poo ilit trail: %d@%d <=? %d@%d",reason_ilit, var (reason_ilit).trail, propagated_ilit,var (propagated_ilit).trail);
+        assert (abs(var (reason_ilit).trail) <= abs(var (propagated_ilit).trail));
+      }
     }
   }
 #endif
-
+  LOG(newest_clause,"new learned external clause:");
   return newest_clause;
 }
 
@@ -1271,8 +1292,9 @@ void Internal::notify_assignments () {
 
   if (notified >= end_of_trail)
     return;
-
-  LOG ("notify external propagator about new assignments");
+#ifdef LOGGING
+  LOG (notification_trail,"notify external propagator about new assignments");
+#endif
   assert (notification_trail.empty ());
 
   while (notified < end_of_trail) {

@@ -513,7 +513,7 @@ void External::add_and_propagate_observed_var (int elit) {
   assert (propagator);
   assert (elit);
   assert (elit != INT_MIN);
-
+  LOG("add and propagate observed var: %d",elit);
   int eidx = abs (elit);
  
   if (eidx >= (int64_t) is_observed.size ())
@@ -525,18 +525,29 @@ void External::add_and_propagate_observed_var (int elit) {
   // internalize and in particular declares the variables
   int ilit = internalize (elit);
 
-  LOG ("marking fresh %d as externally watched", eidx);
+  LOG ("marking fresh %d as externally watched (ilit: %d)", eidx, ilit);
 
   freeze (elit);
   is_observed[eidx] = true;
 
+#ifndef NDEBUG
   // the variable supposed to be fresh, so guaranteed that no backtrack
   // happens and it has no assigned value yet
   int level_before = internal->level;
+#endif
   internal->add_observed_var (ilit);
+#ifndef NDEBUG
+  assert(!internal->val (ilit));
   assert(internal->level == level_before);
-  if (elit < 0) internal->search_assign_external(-ilit);
-  else  internal->search_assign_external(ilit);
+#endif
+  if (!internal->level) {
+    if (elit < 0) internal->search_assign_external(-ilit);
+    else  internal->search_assign_external(ilit);
+  } else {
+    // Propagator out of order variable with external reason
+    if (elit < 0) internal->search_assign_poo(-ilit);
+    else internal->search_assign_poo(ilit);
+  }
 }
 
 void External::remove_observed_var (int elit) {

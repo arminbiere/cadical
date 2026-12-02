@@ -388,6 +388,7 @@ std::vector<int>::reverse_iterator Internal::minimize_and_shrink_block (
     const int idx = vidx (lit);
     blevel = vtab[idx].level;
     max_trail = vtab[idx].trail;
+    assert(vtab[idx].trail >= 0);
     LOG ("Block at level %i (first lit: %i)", blevel, lit);
 
     rend_block = rbegin_block;

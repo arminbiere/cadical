@@ -198,6 +198,61 @@ void Internal::search_assign_external (int lit) {
   notify_assignments ();
 }
 
+void Internal::search_assign_poo (int lit) {
+  MODE_REQUIRE (SEARCH);
+  search_assign_on_poo_trail (lit, external_reason);
+  notify_assignments ();
+}
+
+
+inline void Internal::search_assign_on_poo_trail (int lit, Clause *reason) {
+  assert(level);
+  assert(conflict);
+  if (level)
+    MODE_REQUIRE (SEARCH);
+
+  assert (!flags (lit).unused ());
+  const int idx = vidx (lit);
+
+  assert (reason == external_reason);
+  assert (!val (idx));
+
+  Var &v = var (idx);
+
+  if (!poop_trail.size()) poop_trail.push_back(0);
+
+  v.level = level;
+  v.trail = -poop_trail.size();
+  v.reason = reason;
+
+  assert ((int) num_assigned < max_var);
+  assert (num_assigned == (trail.size () + poop_trail.size() - 1));
+  num_assigned++;
+
+  const signed char tmp = sign (lit);
+  set_val (idx, tmp);
+  assert (val (lit) > 0);  // Just a bit paranoid but useful.
+  assert (val (-lit) < 0); // Ditto.
+
+  if (!searching_lucky_phases)
+    phases.saved[idx] = tmp; // phase saving during search
+  poop_trail.push_back (lit);
+#ifdef LOGGING
+  LOG (reason, "lemma-lifting search assign %d @ %d on poop-trail", lit, level);
+#endif
+
+  if (watching ()) {
+    const Watches &ws = watches (-lit);
+    assert(ws.empty()); // supposed to be a fresh variable!
+    if (!ws.empty ()) {
+      const Watch &w = ws[0];
+      __builtin_prefetch (&w, 0, 1);
+    }
+  }
+  lrat_chain.clear ();
+}
+
+
 /*------------------------------------------------------------------------*/
 
 // The 'propagate' function is usually the hot-spot of a CDCL SAT solver.

@@ -86,7 +86,8 @@ struct Flags { // Variable flags.
     dst.backbone1 = backbone1;
     dst.added = added;
     dst.factor = factor;
-    // seen, keep, poison, removable, shrinkable are unused
+    dst.seen = seen; // poo-handling needs seen flags during conflict analysis
+    // keep, poison, removable, shrinkable are unused
   }
 };
 
