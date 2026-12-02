@@ -12,6 +12,9 @@ static int cat_terminate (void *data) {
          ((Internal *) data)->terminated_asynchronously ();
 };
 
+static bool c_cb_check_model (void *state) {
+  return ((Internal *) state)->citten_cb_check_model ();
+}
 static int c_cb_propagate (void *state, int level) {
   return ((Internal *) state)->citten_cb_propagate (level);
 }
@@ -32,9 +35,21 @@ static void c_notify_new_decision_level (void *state, int level) {
 }
 }
 
-int Internal::citten_cb_propagate (int at_level) {
-  LOG ("citten_cb_propagate level %d START", at_level);
-  (void) at_level;
+bool Internal::citten_cb_check_model () {
+  LOG ("citten_cb_check_model START");
+  // TODO?
+  // LOG ("reset propagator");
+  LOG ("citten_cb_check_model RETURN true");
+  return true;
+}
+
+int Internal::citten_cb_propagate (int citten_level) {
+  LOG ("citten_cb_propagate level %d START", citten_level);
+  if (citten_reverse_levels.size () > (size_t) level) {
+    assert (citten_propagated >= (size_t) citten_reverse_levels[level]);
+    citten_propagated = citten_reverse_levels[level];
+    citten_reverse_levels.resize (level);
+  }
   while (!unsat && !constraint_conflict &&
          citten_propagated < citten_trail.size ()) {
     const int lit = citten_trail[citten_propagated++];
@@ -168,6 +183,7 @@ void Internal::init_constraint_cat () {
   citten_keep_assumptions (constraint_cat);
   citten_propagator propagator;
   propagator.state = this;
+  propagator.cb_check_model = c_cb_check_model;
   propagator.cb_add_reason_clause_lit = c_cb_add_reason_clause_lit;
   propagator.cb_propagate = c_cb_propagate;
   propagator.notify_assignment = c_notify_assignment;

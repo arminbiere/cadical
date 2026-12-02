@@ -33,6 +33,7 @@ struct citten_statistics {
 
 struct citten_propagator {
   void *state;
+  bool (*cb_check_model) (void *state);
   int (*cb_propagate) (void *state, int level);
   int (*cb_add_reason_clause_lit) (void *state, int external_propagation,
                                    unsigned *id);

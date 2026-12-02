@@ -2201,7 +2201,9 @@ int citten_solve (citten *citten) {
         citten->notified_level++;
         citten->propagator.notify_new_decision_level (
             citten->propagator.state, citten->level);
-      }
+      } else if (res == 10 && citten->connected)
+        if (!citten->propagator.cb_check_model (citten->propagator.state))
+          res = 0;
     }
   }
 

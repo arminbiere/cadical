@@ -1585,6 +1585,7 @@ struct Internal {
   bool compute_diverged_constraint (int);
   int decide (); // 0=decision, 20=failed
 
+  bool citten_cb_check_model ();
   int citten_cb_propagate (int level);
   int citten_cb_add_reason_clause_lit (int external_propagation,
                                        unsigned *);
