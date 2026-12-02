@@ -195,6 +195,7 @@ struct Internal {
   bool private_steps; // no notification of ext. prop during these steps
   vector<int> notification_trail; // vector used for notifying assignments
   vector<int> notify_model_trail; // vector used for check model
+  vector<int> poop_trail;      // propagator out-of-order part of the trail
   vector<int> tmp_elits;          // vector used for adding external clauses
   vector<int> tmp_eclause;        // vector used for adding external clauses
   vector<int> tmp_clause;         // vector used for adding external clauses
@@ -762,6 +763,8 @@ struct Internal {
   void search_assign_driving (int lit, Clause *reason);
   void search_assign_external (int lit);
   void search_assume_decision (int decision);
+  void search_assign_poo (int lit);
+  void search_assign_on_poo_trail (int lit, Clause *reason);
   static Clause *decision_reason;
   void assign_unit (int lit);
   bool propagate ();

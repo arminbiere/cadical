@@ -1299,14 +1299,14 @@ void Solver::add_observed_var (int idx) {
 
 void Solver::add_and_propagate_observed_var (int elit) {
   //TODO: add api_observe_prop to statistics and trace
-  TRACE (observe, "observe", elit);
+  TRACE (observe, "observe-propagate", elit);
   REQUIRE_VALID_OR_SOLVING_STATE ();
   REQUIRE_VALID_MOLTEN_LIT (elit);
   // REQUIRE !val(elit) + REQUIRE_SOLVING_STATE + REQUIRE (in_explain_reason_cb)
   REQUIRE (external->propagator,
-           "can not observe variables without a connected propagator");
+           "can not observe and propagate variables without a connected propagator");
   external->add_and_propagate_observed_var(elit);
-  LOG_API_CALL_END ("observe", elit);
+  LOG_API_CALL_END ("observe-propagate", elit);
 }
 
 void Solver::remove_observed_var (int idx) {
