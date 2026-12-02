@@ -1616,6 +1616,7 @@ static int decide (citten *citten) {
       citten->level++;
       LOG ("pseudo decision level %u for already satisfied assumption %u",
            citten->level, assumption);
+      return 0;
     } else {
       decision = assumption;
       LOG ("using assumption %u as decision", decision);
@@ -2184,15 +2185,23 @@ int citten_solve (citten *citten) {
       }
     } else {
       if (citten->connected) {
-        notify_backtrack_and_assignments (citten);
-        conflict = external_propagate (citten);
+        while (conflict == INVALID) {
+          notify_backtrack_and_assignments (citten);
+          conflict = external_propagate (citten);
+          if (citten->level == citten->notified_level &&
+              citten->notified == citten->propagated) {
+            break;
+          }
+        }
         if (conflict != INVALID)
           continue;
       }
       res = decide (citten);
-      if (!res && citten->connected)
+      if (!res && citten->connected) {
+        citten->notified_level++;
         citten->propagator.notify_new_decision_level (
             citten->propagator.state, citten->level);
+      }
     }
   }
 
