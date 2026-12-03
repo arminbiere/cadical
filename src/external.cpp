@@ -541,12 +541,10 @@ void External::add_and_propagate_observed_var (int elit) {
   assert(internal->level == level_before);
 #endif
   if (!internal->level) {
-    if (elit < 0) internal->search_assign_external(-ilit);
-    else  internal->search_assign_external(ilit);
+    internal->search_assign_external(ilit);
   } else {
     // Propagator out of order variable with external reason
-    if (elit < 0) internal->search_assign_poo(-ilit);
-    else internal->search_assign_poo(ilit);
+    internal->search_assign_poo(ilit);
   }
 }
 
