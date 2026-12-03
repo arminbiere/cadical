@@ -952,9 +952,10 @@ Clause *Internal::learn_external_reason_clause (int ilit,
       assert(var(poop_trail[i]).level == ilit_level);
       if (var(poop_trail[i]).level > ilit_level) 
         var(poop_trail[i]).level = ilit_level;
+      // else it was already readjusted to a lower level, do not touch it
     }
   }
-  
+
 #ifndef NDEBUG
   if (!falsified_elit && newest_clause) {
     // Check if external propagation is correct wrt to the topological order
