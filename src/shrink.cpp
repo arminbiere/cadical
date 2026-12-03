@@ -78,6 +78,7 @@ int inline Internal::shrink_literal (int lit, int blevel,
 
   if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
+    size_t poo_size_before = poop_trail.size();
     int64_t before = stats.enlarge;
     Clause *res = learn_external_reason_clause (-lit, 0, true);
     if (before < stats.enlarge) {
@@ -85,9 +86,18 @@ int inline Internal::shrink_literal (int lit, int blevel,
       f = &flags(lit);
     }
     v->reason = res;
-     if (!v->reason) {
+    if (!v->reason) {
       assert (!v->level);
       return 0;
+    }
+    if (poo_size_before < poop_trail.size()) {
+      // POO-TODO: figure out where to insert these assignments on
+      // the trail...
+      // Ignore (delete) made observepropagate variables and 
+      // reset the reason to unexplained.
+      v->reason = external_reason;
+      poop_trail.clear();
+      return -1;
     }
   }
   assert (v->reason != external_reason);
