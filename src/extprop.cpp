@@ -1200,6 +1200,7 @@ bool Internal::external_check_solution () {
     forced_backt_allowed = true;
     size_t assigned = num_assigned;
     int level_before = level;
+    int vars_before = stats.variables_original;
     LOG_INTERACTION_START (cb_check_found_model);
     bool is_consistent =
         external->propagator->cb_check_found_model (notify_model_trail);
@@ -1211,9 +1212,13 @@ bool Internal::external_check_solution () {
     forced_backt_allowed = false;
 
     if (num_assigned != assigned || level != level_before ||
-        propagated < trail.size ()) {
+        propagated < trail.size () || vars_before < stats.variables_original) {
       // In case an external forced backtracking was performed, the CDCL
       // loop needs to continue without further checks of the model.
+      // In case the user introduced new variables, they are not assigned yet 
+      // by the model, so the CDCL loop needs to continue without further
+      // checks of the model.
+      LOG ("External solution checking changed the trail or declared new variables.");
       trail_changed = true;
       return false;
     }
