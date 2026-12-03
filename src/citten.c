@@ -1290,9 +1290,13 @@ static void completely_backtrack_to_root_level (citten *citten) {
     unassign (citten, values, lit);
   }
   CLEAR_STACK (*trail);
-  for (all_stack (unsigned, lit, *units)) {
-    if (values[lit] > 0)
-      unassign (citten, values, lit);
+  for (all_stack (unsigned, ref, *units)) {
+    assert (ref != INVALID);
+    klause *c = dereference_klause (citten, ref);
+    assert (c->size == 1);
+    const unsigned unit = c->lits[0];
+    if (values[unit] > 0)
+      unassign (citten, values, unit);
   }
   citten->propagated = 0;
   citten->level = 0;
