@@ -130,6 +130,8 @@ void Internal::citten_notify_assignment (int external_literal) {
   LOG ("citten_cb_notify_assignment %d START", external_literal);
   LOG ("citten_trail[%zd] = %d", citten_trail.size (), external_literal);
   citten_trail.push_back (external_literal);
+  assert (assumed (external_literal) || assumed (-external_literal) ||
+          constrained (external_literal));
   LOG ("citten_cb_notify_assignment %d END", external_literal);
 }
 
@@ -508,7 +510,7 @@ void Internal::analyze_failing_constraint (int failed, bool eager) {
         if (lrat)
           lrat_chain.push_back (v.reason->id);
       } else {
-        assert (assumed (lit) || constrained (lit));
+        assert (assumed (lit) || assumed (-lit) || constrained (lit));
         LOG ("failed assumption %d", lit);
         assert (citten_current_value (constraint_cat, lit) > 0);
         clause.push_back (-lit);

@@ -1281,6 +1281,7 @@ static void completely_backtrack_to_root_level (citten *citten) {
   LOG ("completely backtracking to level 0");
   value *values = citten->values;
   unsigneds *trail = &citten->trail;
+  unsigneds *units = &citten->units;
 #ifndef NDEBUG
   kar *vars = citten->vars;
 #endif
@@ -1289,6 +1290,10 @@ static void completely_backtrack_to_root_level (citten *citten) {
     unassign (citten, values, lit);
   }
   CLEAR_STACK (*trail);
+  for (all_stack (unsigned, lit, *units)) {
+    if (values[lit] > 0)
+      unassign (citten, values, lit);
+  }
   citten->propagated = 0;
   citten->level = 0;
   citten->notified = 0;
@@ -1833,7 +1838,8 @@ static int propagate_units (citten *citten) {
     const unsigned unit = c->lits[0];
     const value value = values[unit];
     if (value > 0) {
-      PUSH_STACK (citten->trail, unit);
+      // problematic with duplicated units and propagator :/
+      // PUSH_STACK (citten->trail, unit);
       continue;
     }
     if (value < 0) {
