@@ -936,8 +936,23 @@ Clause *Internal::learn_external_reason_clause (int ilit,
   // clause or set 'are_reasons_forgettable' to false.
   ext_clause_forgettable = external->propagator->are_reasons_forgettable;
   LOG ("ilit: %d, elit: %d", ilit, elit);
+  
+  size_t poo_size_before = poop_trail.size();
+
   add_external_clause (elit, no_backtrack);
 
+  int ilit_level = var(ilit).level;
+  if (ilit_level < level && poo_size_before < poop_trail.size()) {
+    // Readjust the level of the freshly introduced observepropagate variables
+    if (!poo_size_before) poo_size_before = 1; // elem 0 is dummy
+    
+    for (size_t i = poo_size_before; i < poop_trail.size(); ++i) {
+      assert(var(poop_trail[i]).level == ilit_level);
+      if (var(poop_trail[i]).level > ilit_level) 
+        var(poop_trail[i]).level = ilit_level;
+    }
+  }
+  
 #ifndef NDEBUG
   if (!falsified_elit && newest_clause) {
     // Check if external propagation is correct wrt to the topological order
