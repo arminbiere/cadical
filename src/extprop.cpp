@@ -644,6 +644,7 @@ void Internal::add_external_clause (int propagated_elit,
   int elit = 0;
 #ifndef NCONTRACTS
   bool propagated_lit_found = false;
+  size_t poo_size_before = poop_trail.size();
 #endif
 
   assert (tmp_elits.empty ());
@@ -686,6 +687,20 @@ void Internal::add_external_clause (int propagated_elit,
       int elit_trail = var (external->internalize (elit)).trail;
       LOG("trail position of propagated elit: %d (ilit: %d), of propagating lit: %d",prop_trail,external->internalize (propagated_elit),elit_trail );
 #endif
+      CB_REQUIRE (
+          !propagated_elit || elit == propagated_elit ||
+              external->current_val (elit) < 0,
+          "cb_add_reason_clause_lit", elit,
+          "external reason clause must only contain falsified literals");
+
+      CB_REQUIRE (!propagated_elit || elit == propagated_elit ||
+                      external->current_val (propagated_elit) < 0 || !level ||
+                      abs(var (external->internalize (elit)).trail) <=
+                          abs(var (external->internalize (propagated_elit)).trail),
+                  "cb_add_reason_clause_lit", elit,
+                  "external reason clause must respect the trail order (%d "
+                  "was assigned after %d)",
+                  elit, propagated_elit);
     } else {
       CB_REQUIRE (
           !propagated_elit || elit == propagated_elit ||
@@ -707,7 +722,24 @@ void Internal::add_external_clause (int propagated_elit,
   CB_REQUIRE (
       !propagated_elit || propagated_lit_found, "cb_add_reason_clause_lit",
       elit, "external reason clause must contain the propagated literal.");
-
+#ifndef NCONTRACTS
+  if (poo_size_before < poop_trail.size()) {
+    // All fresh observepropagate variable must be used in the current reason
+    if (!poo_size_before) poo_size_before = 1; // elem 0 is dummy
+    bool poo_found = false;
+    for (size_t i = poo_size_before; i < poop_trail.size(); ++i) {
+      int poo_lit = poop_trail[i];
+      for (const auto& clit : tmp_elits) {
+        if (clit == -poo_lit) {
+          poo_found = true;
+          break;
+        }
+      }
+      CB_REQUIRE (poo_found, "cb_add_reason_clause_lit", elit, 
+        "external reason clause must contain all newly introduced variables");
+    }
+  }
+#endif
   // copy the state from adding clauses to enable adding external clauses
   // everywhere.
   tmp_lrat_chain = std::move (lrat_chain);
@@ -767,7 +799,7 @@ void Internal::explain_reason (int ilit, Clause *reason, int &open) {
     if (var (other).reason == external_reason) {
       Clause *res = learn_external_reason_clause (-other, 0, true);
       var (other).reason = res;
-      LOG(var (other).reason,"picking new learn external reason for %d",other);
+      LOG(var (other).reason,"picking newly learned external reason for %d",other);
     }
     if (var (other).level && var (other).reason) {
       flags (other).seen = true;
