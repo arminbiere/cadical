@@ -1302,9 +1302,13 @@ void Solver::add_and_propagate_observed_var (int elit) {
   TRACE (observe, "observe-propagate", elit);
   REQUIRE_VALID_OR_SOLVING_STATE ();
   REQUIRE_VALID_MOLTEN_LIT (elit);
-  // REQUIRE !val(elit) + REQUIRE_SOLVING_STATE + REQUIRE (in_explain_reason_cb)
+  // REQUIRE !val(elit) + REQUIRE (in_explain_reason_cb)
   REQUIRE (external->propagator,
            "can not observe and propagate variables without a connected propagator");
+  REQUIRE (internal->conflict,
+           "can not observe and propagate variables outside of conflict analysis");
+  REQUIRE (!observed(elit),
+          "can not observe and propagate variables that are already observed");
   external->add_and_propagate_observed_var(elit);
   LOG_API_CALL_END ("observe-propagate", elit);
 }
