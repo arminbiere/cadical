@@ -8763,18 +8763,18 @@ void Reader::parse () {
       if (second)
         error ("additional argument '%s' to 'observe'", second);
       c = new ObserveCall (lit);
-    } else if (!strcmp (keyword, "observeprop")) {
+    } else if (!strcmp (keyword, "observepropagate")) {
       if (!first)
-        error ("argument to 'observeprop' missing");
+        error ("argument to 'observepropagate' missing");
       if (!parse_int_str (first, lit))
-        error ("invalid argument '%s' to 'observeprop'", first);
+        error ("invalid argument '%s' to 'observepropagate'", first);
       if (!lit || lit == INT_MIN) {
         if (enforce)
-          error ("invalid argument '%s' to 'observeprop'", first);
-        mobical.warning ("invalid argument '%s' to 'observeprop'", first);
+          error ("invalid argument '%s' to 'observepropagate'", first);
+        mobical.warning ("invalid argument '%s' to 'observepropagate'", first);
       }
       if (second)
-        error ("additional argument '%s' to 'observeprop'", second);
+        error ("additional argument '%s' to 'observepropagate'", second);
       c = new ObservePropagateCall (lit);
     } else if (!strcmp (keyword, "unobserve")) {
       if (!first)
