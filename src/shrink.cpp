@@ -95,7 +95,7 @@ int inline Internal::shrink_literal (int lit, int blevel,
       // the trail...
       // Ignore (delete) made observepropagate variables and 
       // reset the reason to unexplained.
-      v->reason = external_reason;
+      //v->reason = external_reason;
       poop_trail.clear();
       return -1;
     }
