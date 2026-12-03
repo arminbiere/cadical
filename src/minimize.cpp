@@ -38,7 +38,7 @@ bool Internal::minimize_literal (int lit, int depth) {
   }
   if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
-    
+
     size_t poo_size_before = poop_trail.size();
     int64_t before = stats.enlarge;
     Clause *res = learn_external_reason_clause (lit, 0, true);
@@ -57,7 +57,7 @@ bool Internal::minimize_literal (int lit, int depth) {
       // the trail...
       // Ignore (delete) made observepropagate variables and 
       // reset the reason to unexplained.
-      v->reason = external_reason;
+      //v->reason = external_reason;
       poop_trail.clear();
       return false;
     }
