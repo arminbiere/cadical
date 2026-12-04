@@ -152,8 +152,8 @@ Report::Report (const char *h, int precision, int min, double value)
   REPORT ("tier1", 0, 1, tier1[stable]) \
   REPORT ("tier2", 0, 1, tier2[stable]) \
   REPORT ("trail", -1, 2, TRAIL) \
-  REPORT ("constraints", 0, 4, stats.constraints_current) \
-  REPORT ("temporary", 0, 4, stats.constraints_comm) \
+  REPORT ("constraints", 0, 0, stats.constraints_current) \
+  REPORT ("temporary", 0, 0, stats.constraints_comm) \
   REPORT ("irredundant", 0, 4, stats.clauses_now_irr) \
   REPORT ("variables", 0, 3, active ()) \
   REPORT ("remaining", -1, 2, REMAINING)
