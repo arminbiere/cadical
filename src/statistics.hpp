@@ -219,6 +219,7 @@
   STATISTIC (eliminate_tried_res,    2, relative, "per", eliminate_tried) \
   STATISTIC (eliminate_xor,          2, percent, "%", eliminate_gates) \
   STATISTIC (eliminations,           1, INTERVAL, "", interval) \
+  STATISTIC (enlarge,                3, NOTHING, 0, 0) \
   STATISTIC (extensions,             1, percent, "%", searches) \
   STATISTIC (extended,               1, relative, "per", weakened) \
   STATISTIC (extend_clause_blocked,  2, relative, "per", weakened) \

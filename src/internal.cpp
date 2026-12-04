@@ -16,12 +16,12 @@ Internal::Internal ()
       searching_lucky_phases (false), stable (false), reported (false),
       external_prop (false), did_external_prop (false),
       external_prop_is_lazy (true), forced_backt_allowed (false),
-      private_steps (false), out_of_order_level (-1),
-      out_of_order_trail (-1), rephased (0), vsize (0), max_var (0),
-      clause_id (0), original_id (0), reserved_ids (0), saved_decisions (0),
-      concluded (false), lrat (false), frat (false),
-      new_binary_since_dedup (true), level (0), vals (0), score_inc (1.0),
-      scores (this), conflict (0), ignore (0),
+      observe_change_allowed (true), private_steps (false),
+      out_of_order_level (-1), out_of_order_trail (-1), rephased (0),
+      vsize (0), max_var (0), clause_id (0), original_id (0),
+      reserved_ids (0), saved_decisions (0), concluded (false),
+      lrat (false), frat (false), new_binary_since_dedup (true), level (0),
+      vals (0), score_inc (1.0), scores (this), conflict (0), ignore (0),
       external_reason (&external_reason_clause), newest_clause (0),
       force_no_backtrack (false), from_propagator (false),
       ext_clause_forgettable (false), unsat_constraint (false),
@@ -136,6 +136,7 @@ void Internal::enlarge (int new_max_var) {
   while (new_vsize <= (size_t) new_max_var)
     new_vsize *= 2;
   LOG ("enlarge internal size from %zd to new size %zd", vsize, new_vsize);
+  stats.enlarge++;
   // Ordered in the size of allocated memory (larger block first).
   if (lrat || frat)
     enlarge_zero (unit_clause_idx, 2 * new_vsize);
@@ -182,10 +183,14 @@ void Internal::reserve_vars (int new_min_vsize) {
   size_t new_vsize = vsize ? 2 * vsize : 1 + (size_t) max_var;
   while (new_vsize <= (size_t) new_min_vsize)
     new_vsize *= 2;
+  if (vsize && new_vsize == vsize) {
+    LOG ("not enlarging");
+    return;
+  }
 
   LOG ("reserving %zd new internal variables, reserved so far: %d",
        new_vsize - max_var, max_var);
-
+  stats.enlarge++;
   if (lrat || frat)
     enlarge_zero (unit_clause_idx, 2 * new_vsize);
   // keep this before enlarge_vals
@@ -200,7 +205,7 @@ void Internal::reserve_vars (int new_min_vsize) {
   enlarge_zero (btab, new_vsize);
   enlarge_zero (stab, new_vsize);
   enlarge_only (ftab, new_vsize);
-  if (external)
+  if (external->propagator)
     enlarge_zero (relevanttab, new_vsize);
   enlarge_only (phases.saved, new_vsize);
   enlarge_zero (marks, new_vsize);
@@ -1414,6 +1419,7 @@ void Internal::activating_all_new_imported_literals () {
     assert (max_it != imports.end ());
     new_max_var = *max_it;
   }
+  const size_t before = vsize;
   enlarge (new_max_var);
 
   if (!opts.varprioritizefirst)
@@ -1449,6 +1455,9 @@ void Internal::activating_all_new_imported_literals () {
 
   stats.vars += imports.size ();
   imports.clear ();
+  // only call expensive debugging code logarithmic times
+  if (vsize == before)
+    return;
   check_var_stats ();
 #ifndef NDEBUG
   for (auto c : clauses) {

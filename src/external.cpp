@@ -284,8 +284,12 @@ void External::add (int elit) {
 
   if (elit)
     LOG ("adding external %d as internal %d", elit, ilit);
-  if (internal->external_prop)
-    internal->activating_all_new_imported_literals ();
+  /*
+  // This leads to a quadratic regression when adding new variables
+  // with a user propagator connected.
+   if (internal->external_prop)
+   internal->activating_all_new_imported_literals ();
+  */
   internal->add_original_lit (ilit);
 
   // Clean-up saved external literals once proof line is printed

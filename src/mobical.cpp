@@ -7921,18 +7921,11 @@ void Trace::add_options (int expected) {
   Call *c;
   for (; i < size (); i++) {
     c = calls[i];
-#ifdef MOBICAL_MEMORY
-    if (!(c->type == CallType::INIT || c->type == CallType::MAXALLOC))
-#else
-    if (!(c->type == CallType::INIT))
-#endif
-    {
-      continue;
-    }
     extended.push_back (c->copy ());
+    if (c->type == CallType::INIT)
+      break;
   }
-  while (i < size () && (c = calls[i])->type == CallType::SET)
-    extended.push_back (c->copy ()), i++;
+  // put new options right after init
   for (Options::const_iterator it = Options::begin ();
        it != Options::end (); it++) {
     const Option &o = *it;
@@ -7944,6 +7937,7 @@ void Trace::add_options (int expected) {
       continue;
     extended.push_back (new SetCall (o.name, o.def));
   }
+  // rest of trace
   while (i < size ())
     extended.push_back (calls[i++]->copy ());
   progress ();

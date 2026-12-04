@@ -67,31 +67,37 @@ int inline Internal::shrink_literal (int lit, int blevel,
                                      unsigned max_trail) {
   assert (val (lit) < 0);
 
-  Flags &f = flags (lit);
-  Var &v = var (lit);
-  assert (v.level <= blevel);
+  Flags *f = &flags (lit);
+  Var *v = &var (lit);
+  assert (v->level <= blevel);
 
-  if (!v.level) {
+  if (!v->level) {
     LOG ("skipping root level assigned %d", (lit));
     return 0;
   }
 
-  if (v.reason == external_reason) {
+  if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
-    v.reason = learn_external_reason_clause (-lit, 0, true);
-    if (!v.reason) {
-      assert (!v.level);
+    int64_t before = stats.enlarge;
+    Clause *res = learn_external_reason_clause (-lit, 0, true);
+    if (before < stats.enlarge) {
+      v = &var(lit);
+      f = &flags(lit);
+    }
+    v->reason = res;
+     if (!v->reason) {
+      assert (!v->level);
       return 0;
     }
   }
-  assert (v.reason != external_reason);
-  if (f.shrinkable) {
+  assert (v->reason != external_reason);
+  if (f->shrinkable) {
     LOG ("skipping already shrinkable literal %d", (lit));
     return 0;
   }
 
-  if (v.level < blevel) {
-    if (f.removable) {
+  if (v->level < blevel) {
+    if (f->removable) {
       LOG ("skipping removable thus shrinkable %d", (lit));
       return 0;
     }
@@ -101,17 +107,17 @@ int inline Internal::shrink_literal (int lit, int blevel,
       return 0;
     }
     LOG ("literal %d on lower blevel %u < %u not removable/shrinkable",
-         (lit), v.level, blevel);
+         (lit), v->level, blevel);
     return -1;
   }
 
   LOG ("marking %d as shrinkable", lit);
-  f.shrinkable = true;
-  f.poison = false;
+  f->shrinkable = true;
+  f->poison = false;
   shrinkable.push_back (lit);
   if (opts.shrinkreap) {
     assert (max_trail < trail.size ());
-    const unsigned dist = max_trail - v.trail;
+    const unsigned dist = max_trail - v->trail;
     reap.push (dist);
   }
   return 1;
