@@ -54,6 +54,7 @@ static const char *USAGE =
 "\n"
 "  -L[ ]<r>          execute '<r>' runs\n"
 "  -X[ ]<r>          execute '<r>' bugs\n"
+"  -S[ ]<r>          loop shrink at most '<r>' times [default 100]\n"
 "\n"
 "Fix solver options independent of the (generated) trace content:\n"
 "\n"
@@ -991,6 +992,7 @@ class Mobical : public Handler {
   bool shrinking = false; // In the middle of shrinking.
   bool running = false;   // In the middle of running.
   int summary = -1;
+  size_t loop_limit = 100;
 
   int64_t time_limit = DEFAULT_TIME_LIMIT;   // in seconds, none if zero
   int64_t space_limit = DEFAULT_SPACE_LIMIT; // in MB, none if zero
@@ -5560,6 +5562,9 @@ Call *Trace::find_option_by_prefix (const char *name) {
   Call *res = 0;
   for (size_t i = first_option (); i < last; i++) {
     Call *c = calls[i];
+    if (c->type != CallType::SET)
+      continue;
+    assert (c->name);
     if (res && strlen (res->name) < strlen (c->name))
       continue;
     if (has_prefix (name, c->name))
@@ -5573,6 +5578,8 @@ Call *Trace::find_option_by_name (const char *name) {
   Call *res = 0;
   for (size_t i = first_option (); i < last; i++) {
     Call *c = calls[i];
+    if (c->type != CallType::SET)
+      continue;
     if (!strcmp (c->name, name))
       res = c;
   }
@@ -7919,8 +7926,8 @@ void Trace::add_options (int expected) {
   Trace extended;
   size_t i = 0;
   Call *c;
-  for (; i < size (); i++) {
-    c = calls[i];
+  while (i < size ()) {
+    c = calls[i++];
     extended.push_back (c->copy ());
     if (c->type == CallType::INIT)
       break;
@@ -8260,14 +8267,16 @@ void Trace::shrink (int expected) {
     VALUES
   };
 
+  assert (!mobical.donot.shrink.atall);
   mobical.shrinking = true;
+  size_t shrink_loops = 0;
 SHRINK_AGAIN:
   if (!mobical.notified.empty ()) {
     mobical.notified.clear ();
     mobical.terminal.erase_line_if_connected_otherwise_new_line ();
   }
+  shrink_loops++;
 
-  assert (!mobical.donot.shrink.atall);
   const size_t current_size = size ();
   if (!current_size)
     return;
@@ -8298,7 +8307,7 @@ SHRINK_AGAIN:
   if (!Signal::interrupted ())
     fork_and_execute ();
   cerr << flush;
-  if (current_size != size ())
+  if (shrink_loops < mobical.loop_limit && current_size != size ())
     goto SHRINK_AGAIN;
   mobical.shrinking = false;
 }
@@ -9726,6 +9735,7 @@ int Mobical::main (int argc, char **argv) {
 
   int64_t limit = -1;
   int64_t bug_limit = -1;
+  int64_t loop_limit = -1;
   bool tracing = 0;
 
   // Error message in 'die' also uses colors.
@@ -10320,6 +10330,19 @@ int Mobical::main (int argc, char **argv) {
       if (!is_unsigned_str (argv[i] + 2) ||
           (bug_limit = atol (argv[i] + 2)) < 0)
         die ("invalid argument in '%s' (try '-h')", argv[i]);
+    } else if (!strcmp (argv[i], "-S")) {
+      if (loop_limit >= 0)
+        die ("multiple '-S' options (try '-h')");
+      if (++i == argc)
+        die ("argument to '-S' missing (try '-h')");
+      if (!is_unsigned_str (argv[i]) || (loop_limit = atol (argv[i])) < 0)
+        die ("invalid argument '%s' to '-S' (try '-h')", argv[i]);
+    } else if (argv[i][0] == '-' && argv[i][1] == 'S') {
+      if (loop_limit >= 0)
+        die ("multiple '-S' options (try '-h')");
+      if (!is_unsigned_str (argv[i] + 2) ||
+          (loop_limit = atol (argv[i] + 2)) < 0)
+        die ("invalid argument in '%s' (try '-h')", argv[i]);
     } else if (!strcmp (argv[i], "-F")) {
       if (++i == argc)
         die ("argument to '-F' missing (try '-h')");
@@ -10452,6 +10475,15 @@ int Mobical::main (int argc, char **argv) {
 
   if (!input_path && mobical.donot.extend_map)
     die ("can not use '--do-not-extend-map' without <input>");
+
+  if (mobical.donot.shrink.atall && loop_limit >= 0)
+    die ("can not combine '-S' and '--do-not-shrink'");
+
+  if (input_path && loop_limit >= 0 && !output_path)
+    die ("can not combine '-S' and input '%s' without output", input_path);
+
+  if (loop_limit >= 0)
+    mobical.loop_limit = loop_limit;
 
   /*----------------------------------------------------------------------*/
 
