@@ -339,6 +339,7 @@ void Internal::constrain (int lit, int64_t ext_id) {
           constraints_without_assumptions++;
       }
     }
+    stats.constraints_current++;
     citten_clause_with_id (constraint_cat, int_id, constraint_tmp.size (),
                            constraint_tmp.data ());
     if (opts.constraintphase == 2) {
@@ -408,6 +409,8 @@ void Internal::reset_constraint () {
   last_shared_constraint = 0;
   citten_propagated = 0;
   constraint_conflict = 0;
+  stats.constraints_current = 0;
+  stats.constraints_comm = 0;
 }
 
 void Internal::analyze_failing_constraint (int failed, bool eager) {
@@ -452,9 +455,10 @@ void Internal::analyze_failing_constraint (int failed, bool eager) {
       proof->add_assumption_clause (id, -failed, lrat_chain, false);
     lrat_chain.clear ();
 
-    if (eager)
+    stats.constraints_comm++;
+    if (eager) {
       citten_unit_with_id_ignore_prime (constraint_cat, id, -failed);
-    else {
+    } else {
       clause.push_back (-failed);
     }
     return;
@@ -569,6 +573,7 @@ void Internal::analyze_failing_constraint (int failed, bool eager) {
       PROFILE_SCOPE_EARLY_EXIT (constraintsphase);
     }
     lrat_chain.clear ();
+    stats.constraints_comm++;
     if (eager) {
       if (clause.size () == 1)
         citten_unit_with_id_ignore_prime (constraint_cat, id,

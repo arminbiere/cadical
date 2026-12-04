@@ -373,6 +373,7 @@ void Internal::eager_constraint_units () {
       clause.clear ();
       lrat_chain.clear ();
     }
+    stats.constraints_comm++;
     citten_unit_with_id_ignore_prime (constraint_cat, id, lit);
   }
   constraint_fixed.clear ();
