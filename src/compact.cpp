@@ -369,7 +369,7 @@ void Internal::compact () {
 
   // Special code for 'relevanttab'.
   //
-  if (external) {
+  if (external_prop) {
     for (auto src : vars) {
       const int dst = abs (mapper.map_lit (src));
       if (!dst)

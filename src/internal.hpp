@@ -1711,7 +1711,7 @@ struct Internal {
     unsigned &ref = frozentab[idx];
     if (ref < UINT_MAX) {
       if (!--ref) {
-        if (relevanttab[idx]) {
+        if (external_prop && relevanttab[idx]) {
           LOG ("variable %d is observed, can not be completely molten",
                idx);
           ref++;

@@ -154,6 +154,8 @@ void Internal::remove_observed_var (int ilit) {
 // Supposed to be used only by mobical.
 //
 bool Internal::observed (int ilit) const {
+  if ((size_t) vidx (ilit) >= relevanttab.size ())
+    return false;
   assert ((size_t) vidx (ilit) < relevanttab.size ());
   return relevanttab[vidx (ilit)] > 0;
 }
@@ -1142,7 +1144,7 @@ bool Internal::external_check_solution () {
     // because fixed variables are internally not necessarily observed
     // anymore.
     if (trail_changed) {
-      notify_model_trail.clear();
+      notify_model_trail.clear ();
       external->reset_extended ();
       external->extend ();
       // printf ("trail changed %b\n", trail_changed);
@@ -1172,9 +1174,9 @@ bool Internal::external_check_solution () {
     bool is_consistent =
         external->propagator->cb_check_found_model (notify_model_trail);
     LOG_INTERACTION_RETURN (cb_check_found_model, is_consistent);
-    // We do not delete the model, in case the trail does not change, we 
+    // We do not delete the model, in case the trail does not change, we
     // need to re-send it to the propagator
-    //notify_model_trail.clear ();
+    // notify_model_trail.clear ();
     stats.up_cb++;
     forced_backt_allowed = false;
 
@@ -1204,9 +1206,8 @@ bool Internal::external_check_solution () {
       level_before = level;
       assigned = num_assigned;
       add_external_clause (0);
-      trail_changed =
-          (num_assigned != assigned || level != level_before ||
-           propagated < trail.size ());
+      trail_changed = (num_assigned != assigned || level != level_before ||
+                       propagated < trail.size ());
       added_new_clauses = true;
       // printf ("trail changed %b\n", trail_changed);
 
@@ -1302,6 +1303,8 @@ void Internal::notify_assignments () {
 void Internal::connect_propagator () {
   if (level)
     backtrack_without_updating_phases ();
+  if (relevanttab.size () < vsize)
+    enlarge_zero (relevanttab, vsize);
 }
 
 /*----------------------------------------------------------------------------*/
