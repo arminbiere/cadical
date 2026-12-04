@@ -9,6 +9,7 @@ namespace CaDiCaL {
 extern "C" {
 static int cat_terminate (void *data) {
   return ((Internal *) data)->unsat ||
+         ((Internal *) data)->constraint_interrupt ||
          ((Internal *) data)->terminated_asynchronously ();
 };
 
