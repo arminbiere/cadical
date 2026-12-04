@@ -82,6 +82,8 @@
 #endif
 
 #define CITTEN_STATISTICS \
+  STATISTIC (citten_original     ,   3, NOTHING, 0, 0) \
+  STATISTIC (citten_learned      ,   3, NOTHING, 0, 0) \
   STATISTIC (citten_flip         ,   3, NOTHING, 0, 0) \
   STATISTIC (citten_flipped      ,   3, NOTHING, 0, 0) \
   STATISTIC (citten_sat          ,   3, NOTHING, 0, 0) \

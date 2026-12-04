@@ -14,8 +14,8 @@ typedef struct citten citten;
 typedef struct citten_propagator citten_propagator;
 
 struct citten_statistics {
-  uint64_t learned;
-  uint64_t original;
+  uint64_t citten_learned;
+  uint64_t citten_original;
   uint64_t citten_flip;
   uint64_t citten_flipped;
   uint64_t citten_sat;

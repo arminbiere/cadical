@@ -888,7 +888,7 @@ static unsigned new_original_klause (citten *citten, unsigned id) {
     PUSH_STACK (*klauses, lit);
   citten->end_original_ref = SIZE_STACK (*klauses);
   citten->last_klause_decision = SIZE_STACK (*original_klause_refs);
-  INC (original);
+  INC (citten_original);
   connect_new_klause (citten, res);
   return res;
 }
@@ -960,7 +960,7 @@ static unsigned new_learned_klause (citten *citten) {
     for (all_stack (unsigned, ref, citten->resolved))
       PUSH_STACK (*klauses, ref);
   citten->learned = true;
-  INC (learned);
+  INC (citten_learned);
   connect_new_klause (citten, res);
   return res;
 }
@@ -2377,8 +2377,8 @@ DONE:
 
   LOG ("clausal core of %u original clauses", original);
   LOG ("clausal core of %" PRIu64 " learned clauses", learned);
-  citten->statistics.original = original;
-  citten->statistics.learned = 0;
+  citten->statistics.citten_original = original;
+  citten->statistics.citten_learned = 0;
   UPDATE_STATUS (21);
 
   return original;
