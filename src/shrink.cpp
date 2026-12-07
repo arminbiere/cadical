@@ -78,6 +78,7 @@ int inline Internal::shrink_literal (int lit, int blevel,
 
   if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
+    return -1; //POO-TODO: support lower level poo during shrinking
     size_t poo_size_before = poop_trail.size();
     int64_t before = stats.enlarge;
     Clause *res = learn_external_reason_clause (-lit, 0, true);

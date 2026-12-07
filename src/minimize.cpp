@@ -38,7 +38,7 @@ bool Internal::minimize_literal (int lit, int depth) {
   }
   if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
-
+    return false; // POO-TODO: support lower level poo during minimization
     size_t poo_size_before = poop_trail.size();
     int64_t before = stats.enlarge;
     Clause *res = learn_external_reason_clause (lit, 0, true);
