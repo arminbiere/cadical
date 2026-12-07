@@ -101,7 +101,7 @@ inline void Internal::search_assign (int lit, Clause *reason) {
 
   assert (!flags (lit).unused ());
   const int idx = vidx (lit);
-  const bool from_external = reason == external_reason;
+  bool from_external = reason == external_reason;
   assert (!val (idx));
   assert (!flags (idx).eliminated () || reason == decision_reason ||
           reason == external_reason);
@@ -125,8 +125,11 @@ inline void Internal::search_assign (int lit, Clause *reason) {
     lit_level = level, reason = 0;
   else
     lit_level = assignment_level (lit, reason);
-  if (!lit_level)
+  if (!lit_level) {
+    // POO-TODO: handle properly root level chains of explanations
+    from_external = false;
     reason = 0;
+  }
 
   v.level = lit_level;
   v.trail = get_trail_size ();
@@ -136,8 +139,8 @@ inline void Internal::search_assign (int lit, Clause *reason) {
   num_assigned++;
   if (!lit_level && !from_external)
     learn_unit_clause (lit); // increases 'stats.fixed'
-  // POO-TODO: check what is broken by not guaranteeing it anymore
-  //assert (lit_level || !from_external); 
+  
+  assert (lit_level || !from_external); 
   const signed char tmp = sign (lit);
   set_val (idx, tmp);
   assert (val (lit) > 0);  // Just a bit paranoid but useful.
