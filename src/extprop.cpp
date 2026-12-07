@@ -682,55 +682,71 @@ void Internal::add_external_clause (int propagated_elit,
     if (elit == propagated_elit)
       propagated_lit_found = true;
 #endif
-    
-    if (propagated_elit && elit != propagated_elit ) {
 
-      // POO-TODO: check CB requirements here
-      // potential lemma lifting situation
+    if (propagated_elit && elit != propagated_elit) {
+      CB_REQUIRE (external->current_val (elit) < 0,
+          "cb_add_reason_clause_lit", elit,
+          "external reason clause must only contain falsified literals");
+
       int propagated_elit_trail = var (external->internalize (propagated_elit)).trail;
       int propagated_elit_level = var (external->internalize (propagated_elit)).level;
       int reason_elit_trail = var (external->internalize (elit)).trail;
       int reason_elit_level = var (external->internalize (elit)).level;
-      if (reason_elit_trail < 0 && reason_elit_level > propagated_elit_level) {
-        // POO is used in the reason clause, we need to make sure that its level is not higher than the propagated literal
-#ifdef LOGGING
-        LOG("*** Readjusting poo literal level %d -> %d due to propagated literal.",reason_elit_level,propagated_elit_level);
-#endif
-        var (external->internalize (elit)).level = propagated_elit_level;
-      }
-#ifdef LOGGING   
-      LOG("trail position of propagated elit: %d (ilit: %d, level: %d), of propagating lit %d: %d (level: %d)",propagated_elit_trail,external->internalize (propagated_elit),propagated_elit_level,elit,reason_elit_trail,var (external->internalize (elit)).level );
-#endif
-      CB_REQUIRE (
-          !propagated_elit || elit == propagated_elit ||
-              external->current_val (elit) < 0,
-          "cb_add_reason_clause_lit", elit,
-          "external reason clause must only contain falsified literals");
 
-      CB_REQUIRE (!propagated_elit || elit == propagated_elit ||
-                      external->current_val (propagated_elit) < 0 || !level ||
-                      abs(var (external->internalize (elit)).trail) <=
-                          abs(var (external->internalize (propagated_elit)).trail),
+      if (propagated_elit_trail < 0) {
+        if (reason_elit_trail < 0) {
+          assert(propagated_elit && elit != propagated_elit && propagated_elit_trail < 0 && reason_elit_trail < 0);
+          if (reason_elit_level > propagated_elit_level) {
+#ifdef LOGGING
+            LOG("*** Readjusting poo literal level %d -> %d due to propagated literal.",reason_elit_level,propagated_elit_level);
+#endif
+            var (external->internalize (elit)).level = propagated_elit_level;
+          }
+          // Poo -> Poo
+          CB_REQUIRE (external->current_val (propagated_elit) < 0 || !level ||
+                      var (external->internalize (elit)).trail <=
+                      var (external->internalize (propagated_elit)).trail,
                   "cb_add_reason_clause_lit", elit,
                   "external reason clause must respect the trail order (%d "
                   "was assigned after %d)",
                   elit, propagated_elit);
-    } else {
-      CB_REQUIRE (
-          !propagated_elit || elit == propagated_elit ||
-              external->current_val (elit) < 0,
-          "cb_add_reason_clause_lit", elit,
-          "external reason clause must only contain falsified literals");
 
-
-      CB_REQUIRE (!propagated_elit || elit == propagated_elit ||
-                      external->current_val (propagated_elit) < 0 || !level ||
+        } else {
+          assert(propagated_elit && elit != propagated_elit && propagated_elit_trail < 0 && reason_elit_trail >= 0);
+          // Non-Poo -> Poo
+          // The trail of the propagated literal will be calculated only later, we can not check it here
+        }
+      } else {
+        if (reason_elit_trail < 0) {
+          assert(propagated_elit && elit != propagated_elit && propagated_elit_trail >= 0 && reason_elit_trail < 0);
+          if (reason_elit_level > propagated_elit_level) {
+#ifdef LOGGING
+            LOG("*** Readjusting poo literal level %d -> %d due to propagated literal.",reason_elit_level,propagated_elit_level);
+#endif
+            var (external->internalize (elit)).level = propagated_elit_level;
+          }
+          // Poo -> Non-poo
+          CB_REQUIRE (external->current_val (propagated_elit) < 0 || !level ||
                       var (external->internalize (elit)).trail <
                           var (external->internalize (propagated_elit)).trail,
                   "cb_add_reason_clause_lit", elit,
                   "external reason clause must respect the trail order (%d "
                   "was assigned after %d)",
                   elit, propagated_elit);
+
+        } else {
+          assert(propagated_elit && elit != propagated_elit && propagated_elit_trail >= 0 && reason_elit_trail >= 0);
+          // Non-Poo -> Non-poo
+          CB_REQUIRE (external->current_val (propagated_elit) < 0 || !level ||
+                      var (external->internalize (elit)).trail <
+                          var (external->internalize (propagated_elit)).trail,
+                  "cb_add_reason_clause_lit", elit,
+                  "external reason clause must respect the trail order (%d "
+                  "was assigned after %d)",
+                  elit, propagated_elit);
+        }
+      }
+
     }
   }
   CB_REQUIRE (
@@ -738,6 +754,7 @@ void Internal::add_external_clause (int propagated_elit,
       elit, "external reason clause must contain the propagated literal.");
 #ifndef NCONTRACTS
   if (poo_size_before < poop_trail.size()) {
+    assert(propagated_elit);
     // All fresh observepropagate variable must be used in the current reason
     if (!poo_size_before) poo_size_before = 1; // elem 0 is dummy
     bool poo_found = false;
@@ -978,11 +995,7 @@ Clause *Internal::learn_external_reason_clause (int ilit,
       }
     } else {
       // We are in conflict analysis and lemma lifting introduced some poo
-      assert(conflict);
-      for (auto const reason_ilit : *newest_clause) {
-        LOG("*** poo ilit trail: %d@%d <=? %d@%d",reason_ilit, var (reason_ilit).trail, propagated_ilit,var (propagated_ilit).trail);
-        assert (abs(var (reason_ilit).trail) <= abs(var (propagated_ilit).trail));
-      }
+      assert(conflict || observe_and_prop_allowed);
     }
   }
 #endif

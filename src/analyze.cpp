@@ -319,15 +319,17 @@ inline void Internal::analyze_literal (int lit, int &open,
       // We need to register where the new out-of-order assignments belong on the trail
       for (size_t i = psize_before; i < poop_trail.size(); i++) {      
         assert(v->trail != 0);
+#ifdef LOGGING
+        int idx = abs(poop_trail[i]);
+        int old_trail = var(idx).trail;
+#endif
         if (v->trail > 0) 
           var(poop_trail[i]).trail = -(v->trail-1);
         else {
           // It explains a variable that is already on the poop trail
           var(poop_trail[i]).trail = v->trail;
         }
-#ifdef LOGGING
-        int idx = abs(poop_trail[i]);
-        int old_trail = var(idx).trail;
+#ifdef LOGGING        
         LOG("*** poop position found for literal %d: %d -> %d",poop_trail[i],old_trail,var(idx).trail);
 #endif
       }
