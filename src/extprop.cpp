@@ -682,12 +682,22 @@ void Internal::add_external_clause (int propagated_elit,
 #endif
     
     if (propagated_elit && elit != propagated_elit ) {
-#ifdef LOGGING
+
       // POO-TODO: check CB requirements here
       // potential lemma lifting situation
-      int prop_trail = var (external->internalize (propagated_elit)).trail;
-      int elit_trail = var (external->internalize (elit)).trail;
-      LOG("trail position of propagated elit: %d (ilit: %d), of propagating lit: %d",prop_trail,external->internalize (propagated_elit),elit_trail );
+      int propagated_elit_trail = var (external->internalize (propagated_elit)).trail;
+      int propagated_elit_level = var (external->internalize (propagated_elit)).level;
+      int reason_elit_trail = var (external->internalize (elit)).trail;
+      int reason_elit_level = var (external->internalize (elit)).level;
+      if (reason_elit_trail < 0 && reason_elit_level > propagated_elit_level) {
+        // POO is used in the reason clause, we need to make sure that its level is not higher than the propagated literal
+#ifdef LOGGING
+        LOG("*** Readjusting poo literal level %d -> %d due to propagated literal.",reason_elit_level,propagated_elit_level);
+#endif
+        var (external->internalize (elit)).level = propagated_elit_level;
+      }
+#ifdef LOGGING   
+      LOG("trail position of propagated elit: %d (ilit: %d, level: %d), of propagating lit %d: %d (level: %d)",propagated_elit_trail,external->internalize (propagated_elit),propagated_elit_level,elit,reason_elit_trail,var (external->internalize (elit)).level );
 #endif
       CB_REQUIRE (
           !propagated_elit || elit == propagated_elit ||
@@ -731,8 +741,8 @@ void Internal::add_external_clause (int propagated_elit,
     bool poo_found = false;
     for (size_t i = poo_size_before; i < poop_trail.size(); ++i) {
       int poo_lit = poop_trail[i];
-      for (const auto& clit : tmp_elits) {
-        if (clit == -poo_lit) {
+      for (const auto& celit : tmp_elits) {
+        if (external->internalize (celit) == -poo_lit) {
           poo_found = true;
           break;
         }
@@ -801,7 +811,6 @@ void Internal::explain_reason (int ilit, Clause *reason, int &open) {
     if (var (other).reason == external_reason) {
       Clause *res = learn_external_reason_clause (-other, 0, true);
       var (other).reason = res;
-      LOG(var (other).reason,"picking newly learned external reason for %d",other);
     }
     if (var (other).level && var (other).reason) {
       flags (other).seen = true;
@@ -937,26 +946,23 @@ Clause *Internal::learn_external_reason_clause (int ilit,
   // propagator can add them as an explicit unforgettable external
   // clause or set 'are_reasons_forgettable' to false.
   ext_clause_forgettable = external->propagator->are_reasons_forgettable;
-  LOG ("ilit: %d, elit: %d", ilit, elit);
+  LOG ("ilit: %d, elit: %d trail: %d", ilit, elit, var(ilit).trail);
   
   size_t poo_size_before = poop_trail.size();
 
   add_external_clause (elit, no_backtrack);
 
+#ifndef NDEBUG
   int ilit_level = var(ilit).level;
   if (ilit_level < level && poo_size_before < poop_trail.size()) {
     // Readjust the level of the freshly introduced observepropagate variables
     if (!poo_size_before) poo_size_before = 1; // elem 0 is dummy
     
     for (size_t i = poo_size_before; i < poop_trail.size(); ++i) {
-      assert(var(poop_trail[i]).level == ilit_level);
-      if (var(poop_trail[i]).level > ilit_level) 
-        var(poop_trail[i]).level = ilit_level;
-      // else it was already readjusted to a lower level, do not touch it
+      assert(var(poop_trail[i]).level <= ilit_level);
     }
   }
 
-#ifndef NDEBUG
   if (!falsified_elit && newest_clause) {
     // Check if external propagation is correct wrt to the topological order
     // defined by the trail. In case it is a falsified external propagation

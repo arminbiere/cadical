@@ -363,8 +363,9 @@ inline void Internal::analyze_literal (int lit, int &open,
     l.seen.trail = v->trail;
   ++resolvent_size;
   LOG ("analyzed literal %d assigned at level %d", lit, v->level);
-  if (v->level == level)
+  if (v->level == level) {
     open++;
+  }
 }
 
 inline void Internal::analyze_reason (int lit, Clause *reason, int &open,
@@ -1178,8 +1179,8 @@ void Internal::analyze () {
 
   const auto &t = &trail;
   const auto &poop = &poop_trail;
-  size_t poo_i = 1;           // first literal of poop trail is at position 1
-  int next_poo_position = -1; // unknown yet
+  size_t next_poo = 0;      // idx+1 of literal to pick from trail (0: none)
+
   int i = (int) t->size (); // Start at end-of-trail.
   int open = 0;             // Seen but not processed on this level.
   int uip = 0;              // The first UIP literal.
@@ -1268,13 +1269,25 @@ void Internal::analyze () {
       analyze_reason (0, reason, open, resolvent_size, antecedent_size);
       conflict_size = antecedent_size - 1;
       assert (open > 1);
+      // POO-TODO: check what to do here
     }
 
     ++resolved;
-
     uip = 0;
     while (!uip) {
-      if (!i && poo_i >= poop_trail.size()) {
+
+      next_poo = 0;
+      for (size_t p = 1; p < poop_trail.size (); p++) {
+        int plit = poop_trail[p];
+        // We repurpose the poison flag here, but will clean it up
+        // before minimization starts.
+        if (!flags(plit).poison && -var(plit).trail == i-1) {
+          next_poo = p;
+          break;
+        }
+      }
+
+      if (!i && !next_poo) {
         if (lazy_external_up_out_of_order_clause (uip))
           return;
         else if (unsat)
@@ -1294,30 +1307,23 @@ void Internal::analyze () {
           conflict_size = antecedent_size - 1;
           assert (open > 1);
           i = trail.size ();
+          // POO-TODO: check what to do here
         }
       }
       int lit = 0;
 
-      // If something new was added to the poo-trail, it needs to be the next
-      // literal to analyze. Otherwise, continue with the normal trail.
-      if (poo_i < poop_trail.size() && next_poo_position < 0) {
-        next_poo_position = -var(abs((*poop)[poo_i])).trail;
-        assert(next_poo_position >= 0);
-      }
-
-      if (next_poo_position >= 0 && next_poo_position == i-1) {
-        lit = -(*poop)[poo_i++];
-        next_poo_position = -1; //need to calculate again next time
-#ifdef LOGGING
-        LOG ("*** next literal is from poop trail: %d",lit);
-#endif
-        // Since it is from the poop trail, we definetely need to analyze it.
+      if (next_poo) {
+        lit = (*poop)[next_poo];
+        flags(lit).poison = true;
         flags(lit).seen = true;
+#ifdef LOGGING
+        LOG ("*** next literal is from poo trail: %d",lit);
+#endif
       } else {
         assert (i > 0);         
         lit = (*t)[--i];
 #ifdef LOGGING
-        LOG ("*** next literal is from real trail: %d (trail: %d)",lit,i+1);
+        LOG ("*** next literal is from real trail: %d (trail: %d, conflict level starts at %d)",lit,i+1,control[level].trail);
 #endif
       }
       assert(lit);
@@ -1342,6 +1348,14 @@ void Internal::analyze () {
   }
   LOG ("first UIP %d", uip);
   clause.push_back (-uip);
+  
+  // Clean up posion from poo-trail:
+  for (auto const plit : poop_trail) {
+    if (!plit) continue;
+    if (!flags(plit).poison) LOG("*** Unused poo is found: %d (level: %d, trail: %d)",plit,var(plit).level,var(plit).trail);
+    assert (flags(plit).poison || var(plit).trail <= control[level].trail);
+    flags(plit).poison = false;
+  }
 
   // Update glue and learned (1st UIP literals) statistics.
   //
@@ -1378,43 +1392,34 @@ void Internal::analyze () {
 
   if (poop_trail.size()) {
     // All necessary external propagation steps over fresh variables are
-    // collected into the poop_trail. Here we merge them back to the actual
+    // collected into the poo_trail. Here we merge them back to the actual
     // trail of the solver, so backtracking can do business as usual.
     
-    LOG(poop_trail, "merging poo trail into real trail");
-
-    // POO-TODO: check if this cheaper and simple solution would suffice:
-    // size_t conflict_level_starts = control.back ().trail;
-    // assert (conflict_level_starts < trail.size());
-    // trail.insert(
-    //     trail.begin() + static_cast<std::vector<int>::difference_type>(conflict_level_starts) + 1, //decision must remain the first assignment
-    //     std::make_move_iterator(poop_trail.rbegin()), 
-    //     std::make_move_iterator(poop_trail.rend()-1)
-    // );
-
-    
+    LOG(poop_trail, "*** Merging poo trail into real trail");
+ 
     assert(poop_trail.size() > 1);
 
-    auto start_fwd = std::next(poop_trail.begin()); // first element is 0
-    int target_idx = 0;
-    // POO-TODO: insert elements with the same target_idx in single steps
-    for (auto it = start_fwd; it != poop_trail.end(); ++it) {
-      target_idx = -var(*it).trail + 1;
-#ifndef NDEBUG
-      LOG("*** inserting poo-literal %d to trail position %d",*it,target_idx);
-#endif
-      trail.insert(trail.begin() + static_cast<vector<int>::difference_type>(target_idx), std::move(*it));
-      // POO-TODO: check if we need to change the watches of the lemmas
-    }
     
+    vector<int> order (std::next (poop_trail.begin ()), poop_trail.end ());
+    std::stable_sort (order.begin (), order.end (), [this] (int a, int b) {
+      return -var (a).trail > -var (b).trail;
+    });
+
+    int target_idx = 0;
+    for (const int lit : order) {
+      target_idx = -var(lit).trail + 1;
+#ifdef LOGGING
+        LOG("*** inserting poo-literal %d to trail position %d",lit,target_idx);
+#endif
+      trail.insert(trail.begin() + static_cast<vector<int>::difference_type>(target_idx), lit);
+    }
+#ifdef LOGGING
+    LOG("*** remapping trail value of literals starting from position %d (%ld remapping step)",target_idx,trail.size()-target_idx);
+#endif
     // Correct the trail value of the changed literals
     assert(target_idx >= 0);
     for (size_t i = target_idx; i < trail.size(); ++i) {
-      Var &v = var (trail[i]);
-#ifndef NDEBUG
-      LOG("*** remapping trail value of %d (%d -> %ld)",trail[i],v.trail,i);
-#endif
-      v.trail = i;
+      var (trail[i]).trail = i;
     }
 
     poop_trail.clear();
