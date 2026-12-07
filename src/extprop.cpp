@@ -715,6 +715,12 @@ void Internal::add_external_clause (int propagated_elit,
           assert(propagated_elit && elit != propagated_elit && propagated_elit_trail < 0 && reason_elit_trail >= 0);
           // Non-Poo -> Poo
           // The trail of the propagated literal will be calculated only later, we can not check it here
+          if (abs(propagated_elit_trail) < reason_elit_trail-1) {
+#ifdef LOGGING
+            LOG("*** Readjusting poo literal %d trail %d -> %d due to propagating literal.",propagated_elit,propagated_elit_trail,-(reason_elit_trail)-1);
+#endif
+            var (external->internalize (propagated_elit)).trail = -(reason_elit_trail);
+          } 
         }
       } else {
         if (reason_elit_trail < 0) {
