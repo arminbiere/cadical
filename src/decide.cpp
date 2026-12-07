@@ -365,11 +365,26 @@ void Internal::eager_constraint_units () {
     const int64_t id = ++clause_id;
     assert (clause.empty ());
     if (proof) {
-      clause.push_back (lit);
-      if (lrat)
-        lrat_chain.push_back (unit_id (lit));
+      int elit = 0;
+      for (auto &alit : external->constraints) {
+        if (!alit || external->internalize (alit) != lit)
+          continue;
+        elit = alit;
+        break;
+      }
+      assert (elit);
+      clause.push_back (elit);
+      if (lrat) {
+        unsigned eidx = (elit > 0) + 2u * (unsigned) abs (elit);
+        assert ((size_t) eidx < external->ext_units.size ());
+        const int64_t id = external->ext_units[eidx];
+        if (id)
+          internal->lrat_chain.push_back (id);
+        else
+          lrat_chain.push_back (unit_id (lit));
+      }
       // not using constraints
-      proof->add_assumption_clause (id, clause, lrat_chain, false);
+      proof->add_assumption_clause (id, clause, lrat_chain, true);
       clause.clear ();
       lrat_chain.clear ();
     }

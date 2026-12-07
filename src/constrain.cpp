@@ -432,6 +432,23 @@ void Internal::analyze_failing_constraint (int failed, bool eager) {
   Var &w = var (failed);
   Flags &g = flags (failed);
   int efailed = externalize (failed);
+  if (proof && g.fixed ()) {
+    if (g.assumed) {
+      for (auto &alit : external->assumptions) {
+        if (external->internalize (alit) != failed)
+          continue;
+        efailed = alit;
+        break;
+      }
+    } else {
+      for (auto &alit : external->constraints) {
+        if (external->internalize (alit) != failed)
+          continue;
+        efailed = alit;
+        break;
+      }
+    }
+  }
   assert (w.reason || !w.level);
 
   assert (clause.empty ());
@@ -444,18 +461,20 @@ void Internal::analyze_failing_constraint (int failed, bool eager) {
   if (!w.level) {
     LOG ("root-level falsified constraint literal %d", failed);
     const int64_t id = ++clause_id;
-    if (lrat) {
-      unsigned eidx = (efailed > 0) + 2u * (unsigned) abs (efailed);
-      assert ((size_t) eidx < external->ext_units.size ());
-      int64_t uid = external->ext_units[eidx];
-      if (!uid) {
-        uid = unit_id (-failed);
+    if (proof) {
+      if (lrat) {
+        unsigned eidx = (efailed > 0) + 2u * (unsigned) abs (efailed);
+        assert ((size_t) eidx < external->ext_units.size ());
+        int64_t uid = external->ext_units[eidx];
+        if (!uid) {
+          uid = unit_id (-failed);
+        }
+        lrat_chain.push_back (uid);
       }
-      lrat_chain.push_back (uid);
+      // assumption clauses do not use constraints
+      proof->add_assumption_clause (id, -efailed, lrat_chain, true);
     }
 
-    if (proof) // assumption clauses do not use constraints
-      proof->add_assumption_clause (id, -failed, lrat_chain, false);
     lrat_chain.clear ();
 
     stats.constraints_comm++;
