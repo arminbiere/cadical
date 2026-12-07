@@ -650,12 +650,14 @@ void Internal::add_external_clause (int propagated_elit,
 #endif
 
   assert (tmp_elits.empty ());
-
+  const bool conflict_trigger = (propagated_elit && external->current_val (propagated_elit) < 0);
   while (true) {
     if (propagated_elit) {
       LOG_INTERACTION_FOR (cb_add_reason_clause_lit, propagated_elit);
+      observe_and_prop_allowed = conflict_trigger;
       elit =
           external->propagator->cb_add_reason_clause_lit (propagated_elit);
+      observe_and_prop_allowed = false;
       LOG_INTERACTION_RETURN_FOR (cb_add_reason_clause_lit, propagated_elit,
                                   elit);
       CB_REQUIRE (!elit || external->observed (elit),

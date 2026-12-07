@@ -211,7 +211,7 @@ void Internal::search_assign_poo (int lit) {
 
 inline void Internal::search_assign_on_poo_trail (int lit, Clause *reason) {
   assert(level);
-  assert(conflict);
+  assert(conflict || observe_and_prop_allowed);
   if (level)
     MODE_REQUIRE (SEARCH);
 
@@ -225,7 +225,7 @@ inline void Internal::search_assign_on_poo_trail (int lit, Clause *reason) {
 
   if (!poop_trail.size()) poop_trail.push_back(0);
 
-  v.level = level;
+  v.level = level; // will be readjusted based on the level of the propagated literal
   v.trail = -poop_trail.size();
   v.reason = reason;
 

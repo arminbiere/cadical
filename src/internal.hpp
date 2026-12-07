@@ -191,6 +191,7 @@ struct Internal {
   bool external_prop_is_lazy; // true if the external propagator is lazy
   bool forced_backt_allowed;  // external propagator can force backtracking
   bool observe_change_allowed; // external propagator can (un-)observe vars
+  bool observe_and_prop_allowed; // external propagator can observepropagate
   bool private_steps; // no notification of ext. prop during these steps
   vector<int> notification_trail; // vector used for notifying assignments
   vector<int> notify_model_trail; // vector used for check model
