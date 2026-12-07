@@ -1305,7 +1305,7 @@ void Solver::add_and_propagate_observed_var (int elit) {
   // REQUIRE !val(elit) + REQUIRE (in_explain_reason_cb)
   REQUIRE (external->propagator,
            "can not observe and propagate variables without a connected propagator");
-  REQUIRE (internal->conflict,
+  REQUIRE (internal->conflict || !internal->level,
            "can not observe and propagate variables outside of conflict analysis");
   REQUIRE (!observed(elit),
           "can not observe and propagate variables that are already observed");
