@@ -47,6 +47,7 @@ bool Internal::citten_cb_check_model () {
 
 int Internal::citten_cb_propagate (int citten_level) {
   LOG ("citten_cb_propagate level %d START", citten_level);
+  (void) citten_level;
   if (citten_reverse_levels.size () > (size_t) level) {
     assert (citten_propagated >= (size_t) citten_reverse_levels[level]);
     citten_propagated = citten_reverse_levels[level];
@@ -197,6 +198,7 @@ void Internal::citten_notify_new_decision_level (int citten_level) {
        citten_levels.back ().decision, citten_levels.back ().trail,
        citten_levels.back ().seen.trail);
   LOG ("citten_cb_notify_new_decision_level %d END", citten_level);
+  (void) citten_level;
 }
 
 void Internal::init_constraint_cat () {

@@ -1484,7 +1484,6 @@ static void failing (citten *citten) {
   assert (failed != INVALID);
   const unsigned failed_idx = failed / 2;
   const unsigned not_failed = failed ^ 1;
-  const kar *const failed_var = vars + failed_idx;
   const unsigned failed_reason = get_reason (citten, not_failed);
   LOG ("first failed assumption %u", failed);
   citten->failed[failed] = true;
@@ -1526,7 +1525,6 @@ static void failing (citten *citten) {
       uip = *--p;
     } while (!marks[idx = uip / 2]);
 
-    const kar *var = vars + idx;
     const unsigned reason = get_reason (citten, uip);
     if (reason == INVALID) {
       unsigned lit = 2 * idx;
@@ -1561,7 +1559,6 @@ static void failing (citten *citten) {
   for (size_t next = 0; next < SIZE_STACK (citten->work); next++) {
     const unsigned lit = PEEK_STACK (citten->work, next);
     const unsigned idx = lit / 2;
-    const kar *var = vars + idx;
     const unsigned reason = get_reason (citten, lit);
     if (reason == INVALID) {
       unsigned lit = 2 * idx;
