@@ -42,7 +42,7 @@ void Internal::assume_analyze_literal (int lit) {
       return 0;
     f.seen = true;
     analyzed.push_back (lit);
-    
+
     assert (val (lit) < 0);
     if (var (lit).reason == external_reason) {
       var (lit).reason = learn_external_reason_clause (-lit, 0, true);
@@ -116,6 +116,8 @@ static void traverse_constraint_core (void *state, unsigned id) {
   internal->mark_failed_constraint (id);
 }
 
+// TODO: fixed assumptions and constraints are possibly mapped
+// to the wrong (not assumed/constrained) external literal!
 // extracts relevant learned clauses from citten for drat proofs
 //
 static void traverse_constraint_drat (void *state, unsigned id,
@@ -146,6 +148,8 @@ static void traverse_constraint_drat (void *state, unsigned id,
   clause.clear ();
 }
 
+// TODO: fixed assumptions and constraints are possibly mapped
+// to the wrong (not assumed/constrained) external literal!
 // extract lrat proofs for relevant clauses
 //
 static void traverse_constraint_lrat (void *state, unsigned ref,
@@ -440,7 +444,7 @@ void Internal::failing () {
           int64_t before = stats.enlarge;
           Clause *res = learn_external_reason_clause (lit, 0, true);
           if (before < stats.enlarge) {
-            v = &var(lit);
+            v = &var (lit);
           }
           v->reason = res;
           if (!v->reason) {
