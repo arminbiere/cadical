@@ -738,7 +738,7 @@ void Internal::add_external_clause (int propagated_elit,
 #endif
             var (external->internalize (elit)).level = propagated_elit_level;
           }
-          if (reason_elit_trail != -(propagated_elit_level-1)) {
+          if (reason_elit_trail != -(propagated_elit_trail-1)) {
 #ifdef LOGGING
             LOG("*** Readjusting poo literal %d trail %d -> %d due to propagated literal.",elit,reason_elit_trail, -(propagated_elit_trail-1));
 #endif
