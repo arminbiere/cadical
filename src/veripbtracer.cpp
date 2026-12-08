@@ -30,6 +30,7 @@ VeripbTracer::VeripbTracer (Internal *i, File *f, bool b, bool a, bool c)
 #else
   (void) b;
 #endif
+  assert (file);
 }
 
 void VeripbTracer::connect_internal (Internal *i) {

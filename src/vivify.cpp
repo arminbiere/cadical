@@ -591,7 +591,8 @@ void Internal::vivify_analyze (Clause *start, bool &subsumes,
   while (i >= 0) {
     if (reason) {
       redundant = (redundant || reason->redundant);
-      subsumes = (start != reason && reason->size <= start->size);
+      // subsumes = (start != reason && reason->size <= start->size);
+      subsumes = (reason != candidate);
       LOG (reason, "resolving on %d with", uip);
       for (auto other : *reason) {
         const Var v = var (other);

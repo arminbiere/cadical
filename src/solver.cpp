@@ -593,7 +593,7 @@ int Solver::declare_one_more_variable () {
     transition_to_steady_state ();
   if (state () == SOLVING && external->propagator)
     // propagator more probably declares only used things
-    external->reset_extended (); 
+    external->reset_extended ();
   int new_max_var = external->max_var + 1;
   external->init (new_max_var);
   LOG_API_CALL_END ("declare_var");
@@ -1283,8 +1283,9 @@ void Solver::add_observed_var (int idx) {
   REQUIRE_VALID_MOLTEN_LIT (idx);
   REQUIRE (external->propagator,
            "can not observe variables without a connected propagator");
-  REQUIRE (internal->observe_change_allowed, 
-           "not allowed to observe new variable in that state of the solver.");
+  REQUIRE (
+      internal->observe_change_allowed,
+      "not allowed to observe new variable in that state of the solver.");
   REQUIRE (abs (idx) > external->max_var ||
                (!external->marked (external->witness, abs (idx)) &&
                 !external->marked (external->witness, -abs (idx))),
@@ -1301,8 +1302,9 @@ void Solver::remove_observed_var (int idx) {
   REQUIRE_VALID_LIT (idx);
   REQUIRE (external->propagator,
            "can not unobserve variables without a connected propagator");
-  REQUIRE (internal->observe_change_allowed, 
-           "not allowed to unobserve variables in that state of the solver.");
+  REQUIRE (
+      internal->observe_change_allowed,
+      "not allowed to unobserve variables in that state of the solver.");
   REQUIRE (!internal->level || external->fixed (idx) ||
                !external->observed (idx) || !external->current_val (idx) ||
                !internal->conflict,
@@ -1319,7 +1321,8 @@ void Solver::reset_observed_vars () {
   REQUIRE (
       external->propagator,
       "can not reset observed variables without a connected propagator");
-  REQUIRE (internal->observe_change_allowed, 
+  REQUIRE (
+      internal->observe_change_allowed,
       "not allowed to unobserve variables in that state of the solver.");
   if (state () != SOLVING)
     transition_to_steady_state ();
@@ -1399,7 +1402,11 @@ bool Solver::trace_proof (FILE *external_file, const char *name) {
   File *internal_file = File::write (internal, external_file, name);
   bool res = (internal_file != 0);
   DeferDeletePtr<File> delete_file ((File *) internal_file);
-  internal->trace (internal_file);
+  if (res)
+    internal->trace (internal_file);
+  else
+    WARNING ("failed to open '%s' to trace PROOF", name);
+
   delete_file.release ();
   LOG_API_CALL_RETURNS ("trace_proof", name, res);
   return res;
@@ -1418,7 +1425,10 @@ bool Solver::trace_proof (const char *path) {
   File *internal_file = File::write (internal, path);
   bool res = (internal_file != 0);
   DeferDeletePtr<File> delete_file ((File *) internal_file);
-  internal->trace (internal_file);
+  if (res)
+    internal->trace (internal_file);
+  else
+    WARNING ("failed to open '%s' to trace PROOF", path);
   delete_file.release ();
   LOG_API_CALL_RETURNS ("trace_proof", path, res);
   return res;
