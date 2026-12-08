@@ -650,7 +650,10 @@ void Internal::add_external_clause (int propagated_elit,
 #endif
 
   assert (tmp_elits.empty ());
-  const bool conflict_trigger = (propagated_elit && external->current_val (propagated_elit) < 0);
+  
+  // FAILED-analysis will query propagated_elit in the satisfied polarity,
+  // so current_val < 0 is not covering all conflict analysis cases
+  const bool conflict_trigger = (propagated_elit && external->current_val (propagated_elit));
   while (true) {
     if (propagated_elit) {
       LOG_INTERACTION_FOR (cb_add_reason_clause_lit, propagated_elit);
