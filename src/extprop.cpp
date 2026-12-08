@@ -702,6 +702,12 @@ void Internal::add_external_clause (int propagated_elit,
 #endif
             var (external->internalize (elit)).level = propagated_elit_level;
           }
+          if (propagated_elit_trail < reason_elit_trail) {
+#ifdef LOGGING
+            LOG("*** Readjusting poo literal %d trail %d -> %d due to propagated literal.",elit,reason_elit_trail,propagated_elit_trail);
+#endif
+            var (external->internalize (elit)).trail = propagated_elit_trail;
+          } 
           // Poo -> Poo
           CB_REQUIRE (external->current_val (propagated_elit) < 0 || !level ||
                       var (external->internalize (elit)).trail <=
@@ -715,6 +721,7 @@ void Internal::add_external_clause (int propagated_elit,
           assert(propagated_elit && elit != propagated_elit && propagated_elit_trail < 0 && reason_elit_trail >= 0);
           // Non-Poo -> Poo
           // The trail of the propagated literal will be calculated only later, we can not check it here
+          assert(reason_elit_level <= propagated_elit_level);
           if (abs(propagated_elit_trail) < reason_elit_trail-1) {
 #ifdef LOGGING
             LOG("*** Readjusting poo literal %d trail %d -> %d due to propagating literal.",propagated_elit,propagated_elit_trail,-(reason_elit_trail)-1);
@@ -731,6 +738,12 @@ void Internal::add_external_clause (int propagated_elit,
 #endif
             var (external->internalize (elit)).level = propagated_elit_level;
           }
+          if (reason_elit_trail != -(propagated_elit_level-1)) {
+#ifdef LOGGING
+            LOG("*** Readjusting poo literal %d trail %d -> %d due to propagated literal.",elit,reason_elit_trail, -(propagated_elit_trail-1),propagated_elit);
+#endif
+            var (external->internalize (elit)).trail = -(propagated_elit_trail-1);
+          }
           // Poo -> Non-poo
           CB_REQUIRE (external->current_val (propagated_elit) < 0 || !level ||
                       var (external->internalize (elit)).trail <
@@ -742,6 +755,7 @@ void Internal::add_external_clause (int propagated_elit,
 
         } else {
           assert(propagated_elit && elit != propagated_elit && propagated_elit_trail >= 0 && reason_elit_trail >= 0);
+          // Nothing to adjust
           // Non-Poo -> Non-poo
           CB_REQUIRE (external->current_val (propagated_elit) < 0 || !level ||
                       var (external->internalize (elit)).trail <
