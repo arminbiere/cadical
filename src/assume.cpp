@@ -602,6 +602,7 @@ void Internal::reset_assumptions () {
   assumptions.clear ();
   failing_assumptions.clear ();
   marked_failed = true;
+  failed_assumption = 0;
 }
 
 struct sort_assumptions_positive_rank {

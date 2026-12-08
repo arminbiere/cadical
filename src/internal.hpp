@@ -255,7 +255,8 @@ struct Internal {
   bool ext_clause_forgettable;  // Is new clause from propagator forgettable
   bool unsat_constraint;        // constraints used for unsatisfiability?
   bool marked_failed;           // are the failed assumptions marked?
-  bool sweep_incomplete;        // sweep
+  int failed_assumption = 0;
+  bool sweep_incomplete;    // sweep
   int earliest_changed_val; // earliest literal whose value was changed but
                             // was not notified yet. Only relevant for ILB
                             // (otherwise, we backtrack, so no

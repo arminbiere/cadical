@@ -307,6 +307,8 @@ void External::assume (int elit) {
   assert (ilit);
   LOG ("assuming external %d as internal %d", elit, ilit);
   internal->assume (ilit);
+  if (fixed (elit) == -elit)
+    internal->failed_assumption = elit;
 }
 
 bool External::flip (int elit) {

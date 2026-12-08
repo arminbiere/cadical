@@ -315,6 +315,8 @@ struct bigger_score {
 };
 
 int Internal::decide_assumption () {
+  if (failed_assumption)
+    return 20;
   assert (is_assumption_level (level));
   int res = 0;
   if (constraint_cat) {
@@ -334,6 +336,8 @@ int Internal::decide_assumption () {
     if (tmp < 0) {
       LOG ("assumption %d falsified", lit);
       res = 20;
+      assert (!failed_assumption);
+      failed_assumption = externalize (lit);
     } else if (tmp > 0) {
       LOG ("assumption %d already satisfied", lit);
       new_trail_level (0);
@@ -457,6 +461,8 @@ int Internal::constraints_solve () {
 }
 
 int Internal::decide_constraint () {
+  if (failed_assumption)
+    return 20;
   assert (is_constraint_level (level));
   PROFILE_SCOPE (constraints);
   if (terminated_asynchronously ())

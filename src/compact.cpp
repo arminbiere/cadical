@@ -435,6 +435,8 @@ void Internal::compact () {
       if (elit < 0)
         ilit = -ilit;
       assume (ilit);
+      if (val (ilit) < 0)
+        failed_assumption = elit;
     }
 
     PHASE ("compact", stats.compacts, "re-assumed %zd external assumptions",
