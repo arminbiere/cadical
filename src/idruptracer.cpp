@@ -29,6 +29,7 @@ IdrupTracer::IdrupTracer (Internal *i, File *f, bool b)
 #else
   (void) b;
 #endif
+  assert (file);
   piping = file->piping ();
 }
 
