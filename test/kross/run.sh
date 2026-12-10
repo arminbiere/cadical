@@ -87,9 +87,9 @@ $CXX $CXXFLAGS \
   "-I$kissatsrc" \
   ../test/kross/kross1.cpp \
   "-L$CADICALBUILD" \
+  "-lcadical" \
   "-L$kissatbuild" \
-  "$CADICALBUILD/libcadical.so" \
   "-lkissat"
 
-$exe
+LD_LIBRARY_PATH=$CADICALBUILD $exe
 
