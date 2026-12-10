@@ -91,5 +91,5 @@ $CXX $CXXFLAGS \
   "-L$kissatbuild" \
   "-lkissat"
 
-LD_LIBRARY_PATH=$CADICALBUILD $exe
+LD_LIBRARY_PATH=$CADICALBUILD:$kissatbuild $exe
 
