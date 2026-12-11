@@ -576,8 +576,8 @@ struct sort_assumptions_smaller {
 
 // Sort the assumptions by the current position on the trail and backtrack
 // to the first place where the assumptions and the current trail differ.
-
-void Internal::sort_and_reuse_assumptions () {
+// Returns false, in case the method did not change anything on the trail.
+bool Internal::sort_and_reuse_assumptions () {
   assert (opts.ilb >= 1);
   if (assumptions.empty ()) {
     if (opts.ilb == 1) {
@@ -585,7 +585,7 @@ void Internal::sort_and_reuse_assumptions () {
       backtrack (0);
     } else { // reuse full trail
       LOG ("no assumptions, reusing everything (ilb == 2)");
-      return;
+      return false;
     }
   }
   MSORT (opts.radixsortlim, assumptions.begin (), assumptions.end (),
@@ -642,5 +642,7 @@ void Internal::sort_and_reuse_assumptions () {
     stats.ilb_reuse_assumptions += assumptions.size ();
   else
     stats.ilb_reuse_assumptions += level;
+
+  return true;
 }
 } // namespace CaDiCaL

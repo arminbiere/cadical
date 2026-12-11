@@ -987,7 +987,7 @@ int Internal::solve (bool preprocess_only) {
   if (proof)
     proof->solve_query ();
   if (opts.ilb) {
-    sort_and_reuse_assumptions ();
+    bool trail_changed = sort_and_reuse_assumptions ();
     assert (opts.ilb || (size_t) level <= assumptions.size ());
     stats.ilb_triggers++;
     stats.ilb_success += (level > 0);
@@ -996,7 +996,7 @@ int Internal::solve (bool preprocess_only) {
       assert (control.size () > 1);
       stats.ilb_reuse_literals += num_assigned - control[1].trail;
     }
-    if (external->propagator)
+    if (external->propagator && trail_changed)
       renotify_trail_after_ilb ();
   }
   if (preprocess_only)
