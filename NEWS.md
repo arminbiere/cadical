@@ -6,7 +6,8 @@ Version 3.1.1
   build instead of embedding clauses in the tags).
 
 - Made two accidentally non-static 'citten' symbols static to finally fix
-  the clashing symbols issue when linking both to CaDiCaL and Kissat.
+  the clashing symbols issue when linking both to CaDiCaL and Kissat and
+  added a corresponding test.
 
 -------------
 Version 3.1.0
