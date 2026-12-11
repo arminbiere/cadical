@@ -759,8 +759,10 @@ void Internal::add_external_clause (int propagated_elit,
         } else {
           assert(propagated_elit && elit != propagated_elit && propagated_elit_trail >= 0 && reason_elit_trail >= 0);
           // Nothing to adjust
+          LOG("*** NO-poo literal %d trail %d (level %d) vs No-POO propagated literal %d trail %d (level %d).",elit,reason_elit_trail,reason_elit_level, propagated_elit,propagated_elit_trail,propagated_elit_level);
           // Non-Poo -> Non-poo
-          CB_REQUIRE (external->current_val (propagated_elit) < 0 || !level ||
+          // root level falsified literals will anyway get simplified out, we can safely ignore them here
+          CB_REQUIRE (!reason_elit_level || external->current_val (propagated_elit) < 0 || !level ||
                       var (external->internalize (elit)).trail <
                           var (external->internalize (propagated_elit)).trail,
                   "cb_add_reason_clause_lit", elit,
