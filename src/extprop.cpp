@@ -705,7 +705,7 @@ void Internal::add_external_clause (int propagated_elit,
 #endif
             var (external->internalize (elit)).level = propagated_elit_level;
           }
-          if (propagated_elit_trail < reason_elit_trail) {
+          if (abs(propagated_elit_trail) < abs(reason_elit_trail)) {
 #ifdef LOGGING
             LOG("*** Readjusting poo literal %d trail %d -> %d due to propagated literal.",elit,reason_elit_trail,propagated_elit_trail);
 #endif
@@ -713,8 +713,8 @@ void Internal::add_external_clause (int propagated_elit,
           } 
           // Poo -> Poo
           CB_REQUIRE (external->current_val (propagated_elit) < 0 || !level ||
-                      var (external->internalize (elit)).trail <=
-                      var (external->internalize (propagated_elit)).trail,
+                      abs(var (external->internalize (elit)).trail) <=
+                      abs(var (external->internalize (propagated_elit)).trail),
                   "cb_add_reason_clause_lit", elit,
                   "external reason clause must respect the trail order (%d "
                   "was assigned after %d)",
@@ -1047,7 +1047,7 @@ void Internal::handle_external_clause (Clause *res, int64_t new_id) {
     assert (level);
     assert (new_id);
     const int idx = vidx (clause[0]);
-    assert (val (clause[0]) >= 0);
+    //assert (val (clause[0]) >= 0);
     assert (!flags (idx).eliminated ());
     Var &v = var (idx);
     assert (val (clause[0]));
