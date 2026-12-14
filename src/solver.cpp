@@ -1299,7 +1299,7 @@ void Solver::add_observed_var (int idx) {
 
 void Solver::add_and_propagate_observed_var (int elit) {
   //TODO: add api_observe_prop to statistics and trace
-  TRACE (observe, "observe-propagate", elit);
+  TRACE (observe, "observepropagate", elit);
   REQUIRE_VALID_OR_SOLVING_STATE ();
   REQUIRE_VALID_MOLTEN_LIT (elit);
   // REQUIRE !val(elit) + REQUIRE (in_explain_reason_cb)
@@ -1310,7 +1310,7 @@ void Solver::add_and_propagate_observed_var (int elit) {
   REQUIRE (!observed(elit),
           "can not observe and propagate variables that are already observed");
   external->add_and_propagate_observed_var(elit);
-  LOG_API_CALL_END ("observe-propagate", elit);
+  LOG_API_CALL_END ("observepropagate", elit);
 }
 
 void Solver::remove_observed_var (int idx) {
