@@ -9,6 +9,12 @@ Version 3.1.1
   the clashing symbols issue when linking both to CaDiCaL and Kissat and
   added a corresponding test.
 
+- Fixed printing of incomplete models with `modelalllits=0`.
+
+- Fixed a performance issue in `activating_all_new_imported_literals`.
+
+- Fixed some compatibility issues with different compilers/platforms.
+
 -------------
 Version 3.1.0
 -------------
