@@ -2911,7 +2911,7 @@ struct DeclareMoreVariablesCall : public Call {
               s->declare_more_variables (arg);
           // check that our mapping from trace literals to external literals
           // matches the `declare_more_variables` result.
-          assert (!arg || mobical.donot.extend_map ||
+          assert (!arg || mobical.donot.extend_map ||!using_extend_map (s) ||
                   extendmap->map.back () == i);
         } catch (std::runtime_error &) {
           caught ();
@@ -2924,7 +2924,7 @@ struct DeclareMoreVariablesCall : public Call {
             s->declare_more_variables (arg);
         // check that our mapping from trace literals to external literals
         // matches the `declare_more_variables` result.
-        assert (!arg || mobical.donot.extend_map ||
+        assert (!arg || mobical.donot.extend_map ||!using_extend_map (s) ||
                 extendmap->map.back () == i);
       }
 #else
@@ -2964,7 +2964,8 @@ struct DeclareOneMoreVariableCall : public Call {
           int i =
 #endif
               s->declare_one_more_variable ();
-          assert (mobical.donot.extend_map || extendmap->map.back () == i);
+          assert (mobical.donot.extend_map ||!using_extend_map (s) ||
+              extendmap->map.back () == i);
         } catch (std::runtime_error &) {
           caught ();
         }
@@ -2974,7 +2975,8 @@ struct DeclareOneMoreVariableCall : public Call {
         int i =
 #endif
             s->declare_one_more_variable ();
-        assert (mobical.donot.extend_map || extendmap->map.back () == i);
+        assert (mobical.donot.extend_map ||!using_extend_map (s) ||
+            extendmap->map.back () == i);
       }
 #else
       extend_map_by (s, extendmap, 1);
