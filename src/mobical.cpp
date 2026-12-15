@@ -7415,7 +7415,7 @@ int Trace::fork_and_execute () {
 
     // disable core dumps for faster delta-debugging.
 #ifndef _WIN32
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(__OpenBSD__)
     rlimit limit;
     limit.rlim_cur = 0;
     limit.rlim_max = 0;
@@ -7466,6 +7466,7 @@ int Trace::fork_and_execute () {
       }
     }
 
+#ifdef RLIMIT_AS
     if (!mobical.donot.fork && mobical.space_limit) {
       struct rlimit rlim;
       if (!getrlimit (RLIMIT_AS, &rlim)) {
@@ -7473,6 +7474,7 @@ int Trace::fork_and_execute () {
         setrlimit (RLIMIT_AS, &rlim);
       }
     }
+#endif
 
     init_child_signal_handlers ();
     dup2 (1, 3);
