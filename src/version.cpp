@@ -24,7 +24,7 @@
 
 #ifdef NBUILD
 #ifndef VERSION
-#define VERSION "3.1.1-dev"
+#define VERSION "3.1.1"
 #endif // VERSION
 #endif // NBUILD
 

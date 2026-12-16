@@ -15,7 +15,7 @@ Version 3.1.1
 
 - Fixed some compatibility issues with different compilers/platforms.
 
--------------
+
 Version 3.1.0
 -------------
 
