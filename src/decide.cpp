@@ -372,11 +372,17 @@ void Internal::eager_constraint_units () {
     if (proof) {
       int elit = 0;
       for (auto &alit : external->constraints) {
-        if (!alit || external->internalize (alit) != lit)
+        if (!alit)
           continue;
-        elit = alit;
+        if (external->internalize (alit) == lit)
+          elit = alit;
+        else if (external->internalize (alit) == -lit)
+          elit = -alit;
+        else
+          continue;
         break;
       }
+      LOG ("externalize %d=%d (%d)", lit, elit, externalize (lit));
       assert (elit);
       clause.push_back (elit);
       if (lrat) {

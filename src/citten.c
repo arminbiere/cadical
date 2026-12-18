@@ -1313,7 +1313,7 @@ static void backtrack (citten *citten, unsigned jump) {
   unsigneds *trail = &citten->trail;
   unsigneds *control = &citten->control;
   assert (SIZE_STACK (*control) == citten->level);
-  unsigned const start_idx = jump ? PEEK_STACK (*control, jump - 1) : 0;
+  unsigned const start_idx = PEEK_STACK (*control, jump);
   RESIZE_STACK (*control, jump);
   const unsigned *end_trail = END_STACK (*trail);
   unsigned *const begin_trail = BEGIN_STACK (*trail);
@@ -1323,7 +1323,7 @@ static void backtrack (citten *citten, unsigned jump) {
     const unsigned lit = *trail_idx;
     const unsigned idx = lit / 2;
     const unsigned level = vars[idx].level;
-    if (level >= jump)
+    if (level > jump)
       unassign (citten, values, lit);
     else
       *start_trail++ = *trail_idx;
@@ -1358,6 +1358,7 @@ static void completely_backtrack_to_root_level (citten *citten) {
     unassign (citten, values, lit);
   }
   CLEAR_STACK (*trail);
+  CLEAR_STACK (citten->control);
   for (all_stack (unsigned, ref, *units)) {
     assert (ref != INVALID);
     klause *c = dereference_klause (citten, ref);
@@ -1398,19 +1399,18 @@ static unsigned conflict_level (citten *citten, unsigned conflict,
     } else if (tmp > *jump) {
       assert (tmp < level);
       *jump = tmp;
-      *driving = lit;
     }
   }
   return level;
 }
 
 static unsigned backtrack_level (citten *citten, unsigned jump) {
+  assert (citten->level > jump);
   if (!citten->chronological)
     return jump;
-  assert (citten->level > jump);
   const unsigned diff = citten->level - jump;
   if (diff > citten->chronological)
-    return jump - 1;
+    return citten->level - 1;
   return jump;
 }
 
@@ -1716,7 +1716,6 @@ static void flush_trail (citten *citten) {
       bool UNSAT = true; \
       unsigned PROP = INVALID; \
       for (all_literals_in_klause (LIT, C)) { \
-        ROG (reference_klause (citten, C), "fatal not propagated"); \
         value VAL = values[LIT]; \
         if (VAL < 0) \
           continue; \
@@ -1733,6 +1732,9 @@ static void flush_trail (citten *citten) {
           break; \
         } \
       } \
+      if (!UNSAT && (SAT || PROP == INVALID)) \
+        continue; \
+      ROG (reference_klause (citten, C), "fatal not propagated"); \
       COVER (UNSAT); \
       COVER (!SAT && PROP != INVALID); \
     } \
@@ -1765,6 +1767,7 @@ static int decide (citten *citten) {
       LOG ("pseudo decision level %u for already satisfied assumption %u",
            citten->level, assumption);
       PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
+      assert (SIZE_STACK (citten->control) == citten->level);
       return 0;
     } else {
       decision = assumption;
@@ -1804,6 +1807,7 @@ static int decide (citten *citten) {
   INC (citten_decisions);
   citten->level++;
   PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
+  assert (SIZE_STACK (citten->control) == citten->level);
   assign (citten, decision, INVALID);
   return 0;
 }
@@ -1833,6 +1837,7 @@ static int decide_next_clause (citten *citten) {
 
       citten->level++;
       PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
+      assert (SIZE_STACK (citten->control) == citten->level);
       PUSH_STACK (*klause_decision_control, *last_klause_decision);
       LOG ("pseudo decision level %u for already satisfied assumption %u",
            citten->level, assumption);
@@ -1863,6 +1868,7 @@ static int decide_next_clause (citten *citten) {
     INC (citten_decisions);
     citten->level++;
     PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
+    assert (SIZE_STACK (citten->control) == citten->level);
     PUSH_STACK (*klause_decision_control, *last_klause_decision);
     assign (citten, decision, INVALID);
     return 0;
@@ -1904,6 +1910,7 @@ static int decide_next_clause (citten *citten) {
   PUSH_STACK (*klause_decision_control, *last_klause_decision);
   citten->level++;
   PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
+  assert (SIZE_STACK (citten->control) == citten->level);
   assign (citten, decision, INVALID);
   return 0;
 }
