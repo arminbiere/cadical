@@ -1350,11 +1350,9 @@ static void completely_backtrack_to_root_level (citten *citten) {
   value *values = citten->values;
   unsigneds *trail = &citten->trail;
   unsigneds *units = &citten->units;
-#ifndef NDEBUG
-  kar *vars = citten->vars;
-#endif
   for (all_stack (unsigned, lit, *trail)) {
-    assert (vars[lit / 2].level);
+    // broken due to chronological backtracking
+    // assert (vars[lit / 2].level);
     unassign (citten, values, lit);
   }
   CLEAR_STACK (*trail);
@@ -2392,8 +2390,10 @@ int citten_solve_prime (citten *citten) {
   INC (citten_solved);
 
   int res = propagate_units (citten);
+  unsigned conflict = INVALID;
   while (!res) {
-    const unsigned conflict = propagate (citten);
+    if (conflict == INVALID)
+      conflict = propagate (citten);
     if (citten->terminator &&
         citten->terminator (citten->terminator_data)) {
       LOG ("terminator requested termination");
@@ -2401,14 +2401,50 @@ int citten_solve_prime (citten *citten) {
       break;
     }
     if (conflict != INVALID) {
-      if (citten->level)
+      unsigned driving;
+      unsigned jump;
+      const unsigned analyze_level =
+          conflict_level (citten, conflict, &driving, &jump);
+      assert (analyze_level <= citten->level);
+      if (driving != INVALID) {
+        assert (jump < analyze_level);
+        // assert (citten->chronological);
+        // TODO: heuristic?
+        // TODO: change watches of conflict?
+        backtrack (citten, jump);
+        assign (citten, driving, conflict);
+        conflict = INVALID;
+        continue;
+      }
+      if (citten->level) {
         analyze (citten, conflict);
-      else {
+        conflict = INVALID;
+      } else {
         inconsistent (citten, conflict);
         res = 20;
       }
-    } else
+    } else {
+      if (citten->connected) {
+        while (conflict == INVALID) {
+          notify_backtrack_and_assignments (citten);
+          conflict = external_propagate (citten);
+          if (citten->level == citten->notified_level &&
+              citten->notified == citten->propagated) {
+            break;
+          }
+        }
+        if (conflict != INVALID)
+          continue;
+      }
       res = decide_next_clause (citten);
+      if (!res && citten->connected) {
+        citten->notified_level++;
+        citten->propagator.notify_new_decision_level (
+            citten->propagator.state, citten->level);
+      } else if (res == 10 && citten->connected)
+        if (!citten->propagator.cb_check_model (citten->propagator.state))
+          res = 0;
+    }
   }
 
   if (res < 0)

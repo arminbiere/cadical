@@ -439,13 +439,15 @@ int Internal::constraints_solve () {
     PROFILE_SCOPE_EARLY_EXIT (constraintseager);
   }
   PROFILE_SCOPE (constraintssolve);
-  if (opts.constraintprime == 2) {
+  if (opts.constraintprime) {
     res = citten_solve_prime (constraint_cat);
     if (res == 11)
       size_implicant = citten_size_implicant (constraint_cat);
   } else {
     res = citten_solve (constraint_cat);
-    if (!unsat && res == 10 && opts.constraintprime == 1) {
+    /*
+     // TODO: does not work with propagator (probably just remove)
+    if (!unsat && res == 10) {
       LOG ("computing citten prime implicant");
       PROFILE_SCOPE (constraintsprime);
       citten_compute_prime_implicant (constraint_cat);
@@ -453,6 +455,7 @@ int Internal::constraints_solve () {
       size_implicant = citten_size_implicant (constraint_cat);
       stats.constraints_prime++;
     }
+    */
   }
   report ('a'); // TODO: maybe only verbose
   PROFILE_SCOPE_EARLY_EXIT (constraintssolve);
@@ -497,7 +500,7 @@ int Internal::decide_constraint () {
   else if (!is_constraint_level (level))
     return 0;
   PROFILE_SCOPE (constraintsdecide)
-  assert (cat_res == 10); // || cat_res == 11);
+  assert (cat_res == 10 || cat_res == 11);
   LOG ("using citten model");
   /*
   if (is_assumption_level (level))
