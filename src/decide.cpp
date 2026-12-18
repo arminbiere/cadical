@@ -220,14 +220,15 @@ bool Internal::better_decision (int lit, int other) {
     return btab[lit_idx] > btab[other_idx];
 }
 
-#if defined(CHECKMISSED) && 1
+#ifdef CHECKMISSED
 #define CHECK_MISSED() \
   do { \
+    LOG ("checking missed implications"); \
     for (auto *c : clauses) { \
       if (c->garbage) \
         continue; \
       bool SAT = false; \
-      int PROP = 0; \
+      int PROP = INT_MIN; \
       for (auto &lit : *c) { \
         if (val (lit) > 0) { \
           SAT = true; \
@@ -244,7 +245,7 @@ bool Internal::better_decision (int lit, int other) {
       if (SAT || !PROP) \
         continue; \
       LOG (c, "fatal not propagated"); \
-      assert (false); \
+      COVER (true); \
     } \
   } while (0)
 #else

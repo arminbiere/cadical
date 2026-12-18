@@ -127,8 +127,8 @@ where '<option>' is one of the following
 -q|--quiet         exclude message and profiling code (logging too)
 -p|--pedantic      add '--pedantic' and '-Werror' compilation flag
 
---check-missed     compile with expensive assertion checking for missed
-                   implications (needs '-c')
+--check-missed     compile with expensive coverage checking for missed
+                   implications
 
 --coverage         compile with '-ftest-coverage -fprofile-arcs' for 'gcov'
 --profile          compile with '-pg' to profile with 'gprof'
@@ -289,12 +289,6 @@ then
 elif [ $release = yes ]
 then
   [ $optimize = yes ] && die "default '-r' subsumes '-o'"
-fi
-
-if [ $checkmissed = yes ]
-then
-  [ $check = no ] && \
-    die "'--check-missed' requires assertion checking ('-c')"
 fi
 
 if [ $contracts = no ]
@@ -499,6 +493,7 @@ fi
 [ $shared = yes -a $pic = no ] && CFLAGS="$CFLAGS -fpic"
 
 [ $checkmissed = yes ] && CXXFLAGS="$CXXFLAGS -DCHECKMISSED"
+[ $checkmissed = yes ] && CFLAGS="$CFLAGS -DCHECKMISSED"
 [ $noptions = yes ] && CXXFLAGS="$CXXFLAGS -DNOPTIONS"
 [ $noptions = yes ] && CFLAGS="$CXXFLAGS -DNOPTIONS"
 

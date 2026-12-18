@@ -239,6 +239,30 @@ static inline unsigned reference_klause (citten *citten, const klause *c) {
 
 /*------------------------------------------------------------------------*/
 
+static klause *begin_klauses (citten *citten) {
+  return (klause *) BEGIN_STACK (citten->klauses);
+}
+
+static klause *end_original_klauses (citten *citten) {
+  return (klause *) (BEGIN_STACK (citten->klauses) +
+                     citten->end_original_ref);
+}
+
+static klause *end_klauses (citten *citten) {
+  return (klause *) END_STACK (citten->klauses);
+}
+
+static klause *next_klause (citten *citten, klause *c) {
+  assert (begin_klauses (citten) <= c);
+  assert (c < end_klauses (citten));
+  unsigned *res = c->lits + c->size;
+  if (citten->antecedents && is_learned_klause (c))
+    res += c->aux;
+  return (klause *) res;
+}
+
+/*------------------------------------------------------------------------*/
+
 #define KATCHES(KIT) (citten->watches[assert ((KIT) < citten->lits), (KIT)])
 
 #define all_klauses(C) \
@@ -1371,8 +1395,9 @@ static unsigned conflict_level (citten *citten, unsigned conflict,
       *jump = level;
       *driving = lit;
       level = tmp;
-    } else if (level > *jump) {
-      *jump = level;
+    } else if (tmp > *jump) {
+      assert (tmp < level);
+      *jump = tmp;
       *driving = lit;
     }
   }
@@ -1672,11 +1697,59 @@ static void flush_trail (citten *citten) {
   CLEAR_STACK (*trail);
 }
 
+#ifdef CHECKMISSED
+#define COVER(COND) \
+  do { \
+    if (!(COND)) \
+      break; \
+    fprintf (stderr, "citten: %s:%d: %s: Coverage goal `%s' reached.\n", \
+             __FUNCTION__, __LINE__, __FILE__, #COND); \
+    fflush (stderr); \
+    abort (); \
+  } while (0)
+
+#define CHECK_MISSED() \
+  do { \
+    LOG ("checking missed implications"); \
+    for (all_klauses (C)) { \
+      bool SAT = false; \
+      bool UNSAT = true; \
+      unsigned PROP = INVALID; \
+      for (all_literals_in_klause (LIT, C)) { \
+        ROG (reference_klause (citten, C), "fatal not propagated"); \
+        value VAL = values[LIT]; \
+        if (VAL < 0) \
+          continue; \
+        UNSAT = false; \
+        if (VAL > 0) { \
+          SAT = true; \
+          break; \
+        } \
+        assert (!VAL); \
+        if (PROP == INVALID) { \
+          PROP = LIT; \
+        } else { \
+          PROP = INVALID; \
+          break; \
+        } \
+      } \
+      COVER (UNSAT); \
+      COVER (!SAT && PROP != INVALID); \
+    } \
+  } while (0)
+#else
+#define CHECK_MISSED() \
+  do { \
+  } while (0)
+#endif
+
 static int decide (citten *citten) {
   if (!citten->level && !EMPTY_STACK (citten->trail))
     flush_trail (citten);
 
   const value *const values = citten->values;
+  CHECK_MISSED ();
+
   unsigned decision = INVALID;
   const size_t assumptions = SIZE_STACK (citten->assumptions);
   while (citten->level < assumptions) {
@@ -1745,6 +1818,8 @@ static int decide_next_clause (citten *citten) {
   }
 
   const value *const values = citten->values;
+  CHECK_MISSED ();
+
   unsigned decision = INVALID;
   const size_t assumptions = SIZE_STACK (citten->assumptions);
   while (citten->level < assumptions) {
@@ -1974,30 +2049,6 @@ static unsigned external_propagate (citten *citten) {
     }
   }
   return conflict;
-}
-
-/*------------------------------------------------------------------------*/
-
-static klause *begin_klauses (citten *citten) {
-  return (klause *) BEGIN_STACK (citten->klauses);
-}
-
-static klause *end_original_klauses (citten *citten) {
-  return (klause *) (BEGIN_STACK (citten->klauses) +
-                     citten->end_original_ref);
-}
-
-static klause *end_klauses (citten *citten) {
-  return (klause *) END_STACK (citten->klauses);
-}
-
-static klause *next_klause (citten *citten, klause *c) {
-  assert (begin_klauses (citten) <= c);
-  assert (c < end_klauses (citten));
-  unsigned *res = c->lits + c->size;
-  if (citten->antecedents && is_learned_klause (c))
-    res += c->aux;
-  return (klause *) res;
 }
 
 /*------------------------------------------------------------------------*/
