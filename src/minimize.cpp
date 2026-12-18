@@ -41,8 +41,8 @@ bool Internal::minimize_literal (int lit, int depth) {
     int64_t before = stats.enlarge;
     Clause *res = learn_external_reason_clause (lit, 0, true);
     if (before < stats.enlarge) {
-      v = &var(lit);
-      f = &flags(lit);
+      v = &var (lit);
+      f = &flags (lit);
     }
 
     v->reason = res;

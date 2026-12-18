@@ -294,7 +294,6 @@ inline void Internal::analyze_literal (int lit, int &open,
   ++antecedent_size;
   if (f->seen)
     return;
-  
 
   // before marking as seen, get reason and check for missed unit
 
@@ -303,12 +302,12 @@ inline void Internal::analyze_literal (int lit, int &open,
   if (v->reason == external_reason) {
     assert (!opts.exteagerreasons);
     int64_t before = stats.enlarge;
-    Clause* res = learn_external_reason_clause (-lit, 0, true);
+    Clause *res = learn_external_reason_clause (-lit, 0, true);
     if (before < stats.enlarge) {
-      v = &var(lit);
-      f = &flags(lit);
+      v = &var (lit);
+      f = &flags (lit);
     }
-    
+
     v->reason = res;
 
     if (!v->reason) { // actually a unit

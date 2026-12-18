@@ -114,8 +114,8 @@ namespace CaDiCaL {
 const char *version () { return VERSION; }
 const char *copyright () { return COPYRIGHT; }
 const char *authors () { return AUTHORS; }
-const char *authors1() { return AUTHORS1; }
-const char *authors2() { return AUTHORS2; }
+const char *authors1 () { return AUTHORS1; }
+const char *authors2 () { return AUTHORS2; }
 const char *affiliations () { return AFFILIATIONS; }
 const char *signature () { return "cadical-" VERSION SHORTIDSTR; }
 const char *identifier () { return IDENTIFIER; }

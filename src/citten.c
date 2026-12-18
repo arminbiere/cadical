@@ -120,6 +120,7 @@ struct citten {
   bool logging;
 #endif
   bool antecedents;
+  bool chronological;
   bool keep_assumptions;
   bool learned;
 
@@ -1097,6 +1098,27 @@ static inline void move_to_front (citten *citten, unsigned idx) {
   assert (citten->values[2 * idx]);
 }
 
+static inline unsigned assignment_level (citten *citten, unsigned lit,
+                                         unsigned reason) {
+  if (reason == INVALID)
+    return citten->level;
+  if (reason == EXTERNAL_REASON)
+    return citten->level;
+  if (!citten->chronological)
+    return citten->level;
+  klause *c = dereference_klause (citten, reason);
+  kar *kars = citten->vars;
+  unsigned level = 0;
+  for (all_literals_in_klause (other, c) {
+    if (other == lit)
+      continue;
+    kar *w = kars + idx;
+    if (w->level > level)
+      level = w->level;
+  }
+  return level;
+}
+
 static inline void assign (citten *citten, unsigned lit, unsigned reason) {
 #ifdef LOGGING
   if (reason == INVALID)
@@ -1115,7 +1137,7 @@ static inline void assign (citten *citten, unsigned lit, unsigned reason) {
   citten->phases[idx] = sign;
   PUSH_STACK (citten->trail, lit);
   kar *v = citten->vars + idx;
-  v->level = citten->level;
+  v->level = assignment_level;
   if (!v->level) {
     assert (reason != INVALID);
     if (reason == EXTERNAL_REASON)
