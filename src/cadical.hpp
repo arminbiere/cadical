@@ -13,7 +13,7 @@
 
 #define CADICAL_MAJOR 3 // Major semantic version.
 #define CADICAL_MINOR 1 // Minor semantic version.
-#define CADICAL_PATCH 0 // Semantic patch version.
+#define CADICAL_PATCH 1 // Semantic patch version.
 
 namespace CaDiCaL {
 

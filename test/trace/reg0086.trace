@@ -1,0 +1,295 @@
+# seed: 9852771787880289809
+# status: exited with error or assertion thrown (1 / SIGABRT)
+0 init
+1 set minimize 0
+2 set shrink 0
+3 set varprioritizefirst 0
+4 add -2
+5 add -11
+6 add 0
+7 add 2
+8 add -4
+9 add -11
+10 add 0
+11 add -6
+12 add -2
+13 add 0
+14 add 2
+15 add 7
+16 add 0
+17 add -5
+18 add 4
+19 add 11
+20 add 0
+21 add 6
+22 add 1
+23 add 9
+24 add 0
+25 add -8
+26 add 5
+27 add -9
+28 add 0
+29 add 10
+30 add 3
+31 add 0
+32 add -3
+33 add 6
+34 add 8
+35 add 0
+36 add -9
+37 add 11
+38 add 3
+39 add 0
+40 connect mock-propagator
+41 observe -4
+42 observe -5
+43 observe -9
+44 observe 10
+45 observe 14
+46 observe 29
+47 lemma 27
+48 lemma 0 3 21
+49 lemma 5
+50 lemma -14
+51 lemma -4
+52 lemma 0 3 0
+53 lemma -11
+54 lemma -8
+55 lemma 0 2 0
+56 lemma 4
+57 lemma 14
+58 lemma 0 3 1
+59 lemma 27
+60 lemma 0 3 27
+61 lemma 5
+62 lemma -10
+63 lemma 0 3 12
+64 lemma 27
+65 lemma 0 3 21
+66 lemma 14
+67 lemma -2
+68 lemma 0 3 29
+69 lemma -8
+70 lemma 6
+71 lemma 0 3 13
+72 lemma 5
+73 lemma 9
+74 lemma 14
+75 lemma 0 3 18
+76 lemma 27
+77 lemma 0 3 16
+78 lemma 6
+79 lemma -4
+80 lemma 5
+81 lemma 0 2 0
+82 lemma -9
+83 lemma -4
+84 lemma 0 1 10
+85 lemma 29
+86 lemma -6
+87 lemma 0 2 31
+88 lemma 9
+89 lemma 4
+90 lemma 6
+91 lemma 0 3 0
+92 lemma 2
+93 lemma -6
+94 lemma 4
+95 lemma 0 3 3
+96 lemma 27
+97 lemma 0 2 0
+98 lemma 8
+99 lemma -29
+100 lemma 11
+101 lemma 0 3 13
+102 lemma 29
+103 lemma -8
+104 lemma 4
+105 lemma 0 3 24
+106 lemma 10
+107 lemma -6
+108 lemma 29
+109 lemma 0 3 0
+110 lemma -2
+111 lemma -5
+112 lemma 0 2 0
+113 lemma 2
+114 lemma 8
+115 lemma 0 2 48
+116 force 1 4 24
+117 assume -1
+118 assume -3
+119 assume 4
+120 assume -7
+121 propagate_assumptions 0
+122 add -18
+123 add 32
+124 add 35
+125 add 0
+126 add 31
+127 add -30
+128 add 0
+129 add 28
+130 add -19
+131 add 18
+132 add 0
+133 add -33
+134 add 23
+135 add 0
+136 add -22
+137 add 34
+138 add -29
+139 add 0
+140 add -17
+141 add -26
+142 add 22
+143 add 0
+144 add -36
+145 add 34
+146 add 0
+147 add -35
+148 add 26
+149 add 0
+150 add -13
+151 add -18
+152 add -25
+153 add 0
+154 add -18
+155 add -23
+156 add 0
+157 add 33
+158 add 13
+159 add 0
+160 add -16
+161 add -31
+162 add 0
+163 add 19
+164 add 31
+165 add 22
+166 add 0
+167 add 17
+168 add 32
+169 add 0
+170 add 18
+171 add 16
+172 add 0
+173 observe 12
+174 observe -17
+175 observe 19
+176 observe 20
+177 observe 21
+178 observe -24
+179 observe -25
+180 observe -30
+181 observe -32
+182 observe -34
+183 observe 37
+184 observe 38
+185 observe 39
+186 observe 41
+187 observe 42
+188 observe 43
+189 observe -44
+190 observe 46
+191 observe 47
+192 observe 48
+193 observe -49
+194 observe 50
+195 lemma 24
+196 lemma 0 3 9
+197 lemma -9
+198 lemma 18
+199 lemma -4
+200 lemma 0 3 37
+201 lemma -43
+202 lemma 19
+203 lemma -17
+204 lemma 0 3 0
+205 lemma 29
+206 lemma -4
+207 lemma 0 3 6
+208 lemma -37
+209 lemma 34
+210 lemma 28
+211 lemma 0 1 8
+212 lemma -29
+213 lemma -47
+214 lemma 0 1 30
+215 lemma 21
+216 lemma 0 3 0
+217 lemma 19
+218 lemma 46
+219 lemma 0 3 10
+220 lemma -18
+221 lemma -44
+222 lemma 0 1 0
+223 lemma 29
+224 lemma 36
+225 lemma -43
+226 lemma 0 2 23
+227 lemma -4
+228 lemma 17
+229 lemma 18
+230 lemma 0 2 9
+231 lemma -50
+232 lemma -32
+233 lemma 0 3 28
+234 lemma 9
+235 lemma -28
+236 lemma 0 2 20
+237 lemma 28
+238 lemma -18
+239 lemma 37
+240 lemma 0 1 1
+241 lemma 44
+242 lemma 39
+243 lemma 0 2 8
+244 lemma 39
+245 lemma -5
+246 lemma 0 3 0
+247 lemma -46
+248 lemma -34
+249 lemma 0 3 0
+250 lemma -42
+251 lemma -49
+252 lemma 0 3 15
+253 lemma -34
+254 lemma 9
+255 lemma 0 1 0
+256 lemma -14
+257 lemma 25
+258 lemma 0 3 0
+259 lemma 43
+260 lemma 30
+261 lemma 0 3 10
+262 lemma -9
+263 lemma 42
+264 lemma -5
+265 lemma 0 3 0
+266 lemma 25
+267 lemma -50
+268 lemma -48
+269 lemma 0 3 9
+270 lemma 45
+271 lemma 0 2 16
+272 lemma -5
+273 lemma 48
+274 lemma 0 3 0
+275 lemma -29
+276 lemma 18
+277 lemma 9
+278 lemma 0 1 7
+279 lemma -12
+280 lemma 0 3 0
+281 lemma 20
+282 lemma 0 3 8
+283 lemma 40
+284 lemma 0 2 9
+285 lemma -38
+286 lemma 0 3 0
+287 lemma 39
+288 lemma -29
+289 lemma 0 1 0
+290 assume -15
+291 phase 5
+292 solve 0
