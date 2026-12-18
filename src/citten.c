@@ -177,6 +177,7 @@ struct citten {
   unsigneds klause_decision_control;
   unsigneds resolved;
   unsigneds trail;
+  unsigneds control;
   unsigneds units;
   unsigneds work;
   unsigneds prime;
@@ -1021,6 +1022,7 @@ void citten_clear (citten *citten) {
   CLEAR_STACK (citten->klause);
   CLEAR_STACK (citten->klauses);
   CLEAR_STACK (citten->trail);
+  CLEAR_STACK (citten->control);
   CLEAR_STACK (citten->units);
   CLEAR_STACK (citten->clause);
   CLEAR_STACK (citten->prime);
@@ -1065,6 +1067,7 @@ void citten_release (citten *citten) {
   RELEASE_STACK (citten->klause_decision_control);
   RELEASE_STACK (citten->resolved);
   RELEASE_STACK (citten->trail);
+  RELEASE_STACK (citten->control);
   RELEASE_STACK (citten->units);
   RELEASE_STACK (citten->clause);
   RELEASE_STACK (citten->work);
@@ -1109,10 +1112,11 @@ static inline unsigned assignment_level (citten *citten, unsigned lit,
   klause *c = dereference_klause (citten, reason);
   kar *kars = citten->vars;
   unsigned level = 0;
-  for (all_literals_in_klause (other, c) {
+  for (all_literals_in_klause (other, c)) {
     if (other == lit)
       continue;
-    kar *w = kars + idx;
+    const unsigned idx = other / 2;
+    const kar *w = kars + idx;
     if (w->level > level)
       level = w->level;
   }
@@ -1137,7 +1141,7 @@ static inline void assign (citten *citten, unsigned lit, unsigned reason) {
   citten->phases[idx] = sign;
   PUSH_STACK (citten->trail, lit);
   kar *v = citten->vars + idx;
-  v->level = assignment_level;
+  v->level = assignment_level (citten, lit, reason);
   if (!v->level) {
     assert (reason != INVALID);
     if (reason == EXTERNAL_REASON)
@@ -1327,19 +1331,32 @@ static void completely_backtrack_to_root_level (citten *citten) {
   reset_implicant (citten);
 }
 
-static unsigned conflict_level (citten *citten, unsigned conflict) {
+static unsigned conflict_level (citten *citten, unsigned conflict,
+                                unsigned *const driving,
+                                unsigned *const jump) {
   assert (conflict != INVALID);
   assert (conflict != EXTERNAL_REASON);
   const kar *const vars = citten->vars;
   klause *c = dereference_klause (citten, conflict);
   unsigned level = 0;
+  *jump = INVALID;
+  *driving = INVALID;
   for (all_literals_in_klause (lit, c)) {
     assert (citten->values[lit] < 0);
     const unsigned idx = lit / 2;
     const kar *const v = vars + idx;
     const unsigned tmp = v->level;
-    if (tmp > level)
+    if (tmp == level) {
+      *jump = INVALID;
+      *driving = INVALID;
+    } else if (tmp > level) {
+      *jump = level;
+      *driving = lit;
       level = tmp;
+    } else if (level > *jump) {
+      *jump = level;
+      *driving = lit;
+    }
   }
   return level;
 }
@@ -2202,8 +2219,20 @@ int citten_solve (citten *citten) {
       break;
     }
     if (conflict != INVALID) {
-      const unsigned analyze_level = conflict_level (citten, conflict);
+      unsigned driving;
+      unsigned jump;
+      const unsigned analyze_level =
+          conflict_level (citten, conflict, &driving, &jump);
       assert (analyze_level <= citten->level);
+      if (driving != INVALID) {
+        assert (jump < analyze_level);
+        // assert (citten->chronological);
+        // TODO: heuristic?
+        // TODO: change watches of conflict?
+        backtrack (citten, jump);
+        assign (citten, driving, conflict);
+        continue;
+      }
       if (analyze_level < citten->level)
         backtrack (citten, analyze_level);
       if (citten->level) {
