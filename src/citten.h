@@ -54,6 +54,7 @@ void citten_set_logging (citten *citten);
 
 void citten_track_antecedents (citten *);
 void citten_keep_assumptions (citten *);
+void citten_set_chronological (citten *, unsigned);
 void citten_connect_propagator (citten *, citten_propagator);
 
 void citten_shuffle_clauses (citten *);

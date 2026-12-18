@@ -120,7 +120,7 @@ struct citten {
   bool logging;
 #endif
   bool antecedents;
-  bool chronological;
+  unsigned chronological;
   bool keep_assumptions;
   bool learned;
 
@@ -674,6 +674,13 @@ void citten_keep_assumptions (citten *citten) {
 
   LOG ("not resetting assumptions after solve");
   citten->keep_assumptions = true;
+}
+
+void citten_set_chronological (citten *citten, unsigned level) {
+  REQUIRE_STATUS (0);
+
+  LOG ("set chronological %d", level);
+  citten->chronological = level;
 }
 
 void citten_connect_propagator (citten *citten,
@@ -1280,17 +1287,28 @@ static void backtrack (citten *citten, unsigned jump) {
   kar *vars = citten->vars;
   value *values = citten->values;
   unsigneds *trail = &citten->trail;
-  while (!EMPTY_STACK (*trail)) {
-    const unsigned lit = TOP_STACK (*trail);
+  unsigneds *control = &citten->control;
+  assert (SIZE_STACK (*control) == citten->level);
+  unsigned const start_idx = jump ? PEEK_STACK (*control, jump - 1) : 0;
+  RESIZE_STACK (*control, jump);
+  const unsigned *end_trail = END_STACK (*trail);
+  unsigned *const begin_trail = BEGIN_STACK (*trail);
+  unsigned *start_trail = begin_trail + start_idx;
+  for (unsigned *trail_idx = start_trail; trail_idx != end_trail;
+       trail_idx++) {
+    const unsigned lit = *trail_idx;
     const unsigned idx = lit / 2;
     const unsigned level = vars[idx].level;
-    if (level == jump)
-      break;
-    (void) POP_STACK (*trail);
-    unassign (citten, values, lit);
+    if (level >= jump)
+      unassign (citten, values, lit);
+    else
+      *start_trail++ = *trail_idx;
   }
-  citten->propagated = SIZE_STACK (*trail);
-  citten->notified = SIZE_STACK (*trail);
+  assert (start_trail <= end_trail);
+  assert (start_trail >= begin_trail);
+  SET_END_OF_STACK (*trail, start_trail);
+  citten->propagated = start_idx;
+  citten->notified = start_idx;
   citten->level = jump;
   check_queue (citten);
 }
@@ -1361,6 +1379,16 @@ static unsigned conflict_level (citten *citten, unsigned conflict,
   return level;
 }
 
+static unsigned backtrack_level (citten *citten, unsigned jump) {
+  if (!citten->chronological)
+    return jump;
+  assert (citten->level > jump);
+  const unsigned diff = citten->level - jump;
+  if (diff > citten->chronological)
+    return jump - 1;
+  return jump;
+}
+
 static void analyze (citten *citten, unsigned conflict) {
   assert (citten->level);
   assert (citten->inconsistent == INVALID);
@@ -1428,7 +1456,8 @@ static void analyze (citten *citten, unsigned conflict) {
     const unsigned learned_ref = new_learned_klause (citten);
     CLEAR_STACK (citten->resolved);
     CLEAR_STACK (citten->klause);
-    backtrack (citten, jump);
+    const unsigned chrono_level = backtrack_level (citten, jump);
+    backtrack (citten, chrono_level);
     assign (citten, not_uip, learned_ref);
   } else {
     assert (open == INVALID);
@@ -1662,6 +1691,7 @@ static int decide (citten *citten) {
       citten->level++;
       LOG ("pseudo decision level %u for already satisfied assumption %u",
            citten->level, assumption);
+      PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
       return 0;
     } else {
       decision = assumption;
@@ -1700,6 +1730,7 @@ static int decide (citten *citten) {
   }
   INC (citten_decisions);
   citten->level++;
+  PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
   assign (citten, decision, INVALID);
   return 0;
 }
@@ -1726,6 +1757,7 @@ static int decide_next_clause (citten *citten) {
     } else if (value > 0) {
 
       citten->level++;
+      PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
       PUSH_STACK (*klause_decision_control, *last_klause_decision);
       LOG ("pseudo decision level %u for already satisfied assumption %u",
            citten->level, assumption);
@@ -1755,6 +1787,7 @@ static int decide_next_clause (citten *citten) {
   if (decision != INVALID) {
     INC (citten_decisions);
     citten->level++;
+    PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
     PUSH_STACK (*klause_decision_control, *last_klause_decision);
     assign (citten, decision, INVALID);
     return 0;
@@ -1795,6 +1828,7 @@ static int decide_next_clause (citten *citten) {
   INC (citten_decisions);
   PUSH_STACK (*klause_decision_control, *last_klause_decision);
   citten->level++;
+  PUSH_STACK (citten->control, SIZE_STACK (citten->trail));
   assign (citten, decision, INVALID);
   return 0;
 }
@@ -2231,6 +2265,7 @@ int citten_solve (citten *citten) {
         // TODO: change watches of conflict?
         backtrack (citten, jump);
         assign (citten, driving, conflict);
+        conflict = INVALID;
         continue;
       }
       if (analyze_level < citten->level)

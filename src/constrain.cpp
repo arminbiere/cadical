@@ -212,6 +212,7 @@ void Internal::init_constraint_cat () {
     citten_set_terminator (constraint_cat, internal, cat_terminate);
   citten_track_antecedents (constraint_cat);
   citten_keep_assumptions (constraint_cat);
+  citten_set_chronological (constraint_cat, opts.constraintchrono);
   citten_propagator propagator;
   propagator.state = this;
   propagator.cb_check_model = c_cb_check_model;

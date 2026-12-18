@@ -76,6 +76,7 @@ OPTION( congruencexor,        1,  0,  1,0,0,1, "extract XOR gates") \
 OPTION( congruencexorarity,   4,  2, 31,0,0,1, "XOR gate arity limit") \
 OPTION( congruencexorcounts,  1,  1,5e6,0,0,1, "XOR gate round") \
 OPTION( constraintbump,       1,  0,  2,0,0,1, "bump citten literals (1=based on learned clauses, 2=based on constraint var)") \
+OPTION( constraintchrono,     1,  0,2e9,0,0,1, "chronological level limit") \
 OPTION( constrainteager,      1,  0,  1,0,0,1, "eager communication of units") \
 OPTION( constraintflip,       1,  0,  1,0,0,1, "try to flip citten model to resolve conflicts") \
 OPTION( constraintphase,      1,  0,  2,0,0,1, "suggest citten phases according to learned clauses (2 = initial clauses too)") \
