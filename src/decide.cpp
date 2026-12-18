@@ -316,6 +316,7 @@ struct bigger_score {
 };
 
 int Internal::decide_assumption () {
+  LOG ("decide assumption %d", failed_assumption);
   if (failed_assumption)
     return 20;
   assert (is_assumption_level (level));

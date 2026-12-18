@@ -307,7 +307,7 @@ void External::assume (int elit) {
   assert (ilit);
   LOG ("assuming external %d as internal %d", elit, ilit);
   internal->assume (ilit);
-  if (fixed (elit) == -elit)
+  if (fixed (elit) == -1)
     internal->failed_assumption = elit;
 }
 
