@@ -29,27 +29,31 @@ void Internal::clear_phases (vector<signed char> &dst) {
 }
 
 void Internal::phase (int lit) {
-  const int idx = vidx (lit);
+  const size_t idx = vidx (lit);
+  if (idx >= phases.forced.size ())
+    phases.forced.resize (1 + idx, 0);
   signed char old_forced_phase = phases.forced[idx];
   signed char new_forced_phase = sign (lit);
   if (old_forced_phase == new_forced_phase) {
-    LOG ("forced phase remains at %d", old_forced_phase * idx);
+    LOG ("forced phase remains at %d", old_forced_phase * (int) idx);
     return;
   }
   if (old_forced_phase)
-    LOG ("overwriting old forced phase %d", old_forced_phase * idx);
-  LOG ("new forced phase %d", new_forced_phase * idx);
+    LOG ("overwriting old forced phase %d", old_forced_phase * (int) idx);
+  LOG ("new forced phase %d", new_forced_phase * (int) idx);
   phases.forced[idx] = new_forced_phase;
 }
 
 void Internal::unphase (int lit) {
-  const int idx = vidx (lit);
+  const size_t idx = vidx (lit);
+  if (idx >= phases.forced.size ())
+    phases.forced.resize (1 + idx, 0);
   signed char old_forced_phase = phases.forced[idx];
   if (!old_forced_phase) {
     LOG ("forced phase of %d already reset", lit);
     return;
   }
-  LOG ("clearing old forced phase %d", old_forced_phase * idx);
+  LOG ("clearing old forced phase %d", old_forced_phase * (int) idx);
   phases.forced[idx] = 0;
 }
 
