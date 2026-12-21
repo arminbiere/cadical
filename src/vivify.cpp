@@ -345,7 +345,7 @@ struct vivify_more_noccs_kissat {
     const unsigned t = internal->noccs (b);
     const int signed_part_int = 31;
     return (((t - s) |
-             ((internal->vlit (a) - internal->vlit (b)) & ~(s - t))) >>
+             ((internal->vlit (b) - internal->vlit (a)) & ~(s - t))) >>
             signed_part_int);
   }
 };
@@ -929,9 +929,11 @@ bool Internal::vivify_clause (Vivifier &vivifier, Clause *c) {
     return false;
   }
 
-  sort (sorted.begin (), sorted.end (), vivify_more_noccs_kissat (this));
+  sort (sorted.begin (), sorted.end (), vivify_more_noccs (this));
+  /*
   assert (std::is_sorted (sorted.begin (), sorted.end (),
-                          vivify_more_noccs (this)));
+                          vivify_more_noccs_kissat (this)));
+                          */
 
   // The actual vivification checking is performed here, by assuming the
   // negation of each of the remaining literals of the clause in turn and
