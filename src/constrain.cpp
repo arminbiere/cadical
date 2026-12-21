@@ -214,8 +214,8 @@ void Internal::citten_trace_derived_clause (unsigned id, size_t size_lits,
     clause.push_back (*p);
   }
   if (lrat) {
-    for (unsigned *p = antecedents; p < antecedents + size_ants; ++p) {
-      const unsigned cid = constraint_refs[*p];
+    for (unsigned *p = antecedents + size_ants; p != antecedents; p--) {
+      const unsigned cid = constraint_refs[*(p - 1)];
       lrat_chain.push_back (cid);
     }
   }
