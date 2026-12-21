@@ -115,7 +115,11 @@ int Internal::citten_cb_propagate (int citten_level) {
 int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
                                                unsigned *id) {
   LOG ("citten_cb_add_reason_clause_lit %d START", external_propagation);
-  assert (val (external_propagation) > 0);
+  assert (unsat || val (external_propagation) > 0);
+  if (unsat) {
+    *id = last_added_original = unsat;
+    return 0;
+  }
   if (!clause.size ()) {
     analyze_failing_constraint (-external_propagation, false);
     assert (!failing_constraint_idx);
