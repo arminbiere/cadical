@@ -185,6 +185,7 @@ struct citten {
   unsigneds control;
   unsigneds units;
   unsigneds work;
+  unsigneds tmp_klause;
   unsigneds prime;
 
   kimits limits;
@@ -1050,13 +1051,13 @@ static unsigned add_external_reason_clause (citten *citten, unsigned ilit) {
   int rlit;
   unsigned id = INVALID;
   unsigneds *klause = &citten->klause;
-  unsigneds tmp_klause = citten->work;
+  unsigneds tmp_klause = citten->tmp_klause;
   assert (EMPTY_STACK (tmp_klause));
   if (!EMPTY_STACK (*klause)) {
-    citten->work = *klause;
+    citten->tmp_klause = *klause;
     *klause = tmp_klause;
     assert (EMPTY_STACK (citten->klause));
-    assert (!EMPTY_STACK (citten->work));
+    assert (!EMPTY_STACK (citten->tmp_klause));
   }
   assert (EMPTY_STACK (*klause));
   while ((rlit = propagator->cb_add_reason_clause_lit (propagator->state,
@@ -1067,12 +1068,12 @@ static unsigned add_external_reason_clause (citten *citten, unsigned ilit) {
   assert (id != INVALID);
   unsigned res = new_original_klause (citten, id);
   CLEAR_STACK (*klause);
-  if (!EMPTY_STACK (citten->work)) {
+  if (!EMPTY_STACK (citten->tmp_klause)) {
     tmp_klause = *klause;
-    *klause = citten->work;
-    citten->work = tmp_klause;
+    *klause = citten->tmp_klause;
+    citten->tmp_klause = tmp_klause;
     assert (!EMPTY_STACK (citten->klause));
-    assert (EMPTY_STACK (citten->work));
+    assert (EMPTY_STACK (citten->tmp_klause));
   }
   return res;
 }
@@ -1147,6 +1148,7 @@ void citten_release (citten *citten) {
   RELEASE_STACK (citten->units);
   RELEASE_STACK (citten->clause);
   RELEASE_STACK (citten->work);
+  RELEASE_STACK (citten->tmp_klause);
   RELEASE_STACK (citten->prime);
   RELEASE_STACK (citten->traced_lits);
   RELEASE_STACK (citten->traced_ants);
