@@ -523,6 +523,7 @@ void Internal::analyze_failing_constraint (int failed, bool eager) {
 
     stats.constraints_comm++;
     if (eager) {
+      last_added_original = id;
       citten_unit_with_id_ignore_prime (constraint_cat, id, -failed);
     } else {
       clause.push_back (-failed);
