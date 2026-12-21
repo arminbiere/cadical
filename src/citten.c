@@ -1518,9 +1518,11 @@ static int analyze (citten *citten, unsigned conflict) {
     }
     unsigned idx;
     do {
-      // assert (BEGIN_STACK (citten->trail) < p);
+      if (begin >= p)
+        break;
+      assert (BEGIN_STACK (citten->trail) < p);
       uip = *--p;
-    } while (!marks[idx = uip / 2] && begin < p);
+    } while (!marks[idx = uip / 2] || (vars + idx)->level < level);
     LOGLITS (BEGIN_STACK (citten->klause), SIZE_STACK (citten->klause),
              "klause");
     if (!--open)
