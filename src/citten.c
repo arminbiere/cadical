@@ -1534,7 +1534,7 @@ static int analyze (citten *citten, unsigned conflict) {
   const unsigned level = citten->level;
   unsigned const *p = END_STACK (citten->trail);
   const unsigned *const begin = BEGIN_STACK (citten->trail);
-  unsigned open = 0, jump = 0, size = 1, uip;
+  unsigned open = 0, jump = 0, size = 1, uip = INVALID;
   for (;;) {
     assert (reason != INVALID);
     klause *c = dereference_klause (citten, reason);
@@ -1630,7 +1630,6 @@ static int analyze (citten *citten, unsigned conflict) {
       bool assigning = false;
       backtrack (citten, jump - 1);
       for (all_literals_in_klause (lit, c)) {
-        const unsigned idx = lit / 2;
         if (!citten->values[lit]) {
           if (assigning) {
             not_uip = INVALID;
@@ -1641,9 +1640,7 @@ static int analyze (citten *citten, unsigned conflict) {
           assigning = true;
           continue;
         }
-        const kar *const v = vars + idx;
-        const unsigned tmp = v->level;
-        assert (tmp <= level);
+        assert ((vars + lit / 2)->level <= level);
       }
       if (assigning) {
         assert (not_uip != INVALID);
@@ -2478,6 +2475,8 @@ int citten_solve_prime (citten *citten) {
         conflict = INVALID;
         continue;
       }
+      if (analyze_level < citten->level)
+        backtrack (citten, analyze_level);
       if (citten->level) {
         res = analyze (citten, conflict);
         conflict = INVALID;
