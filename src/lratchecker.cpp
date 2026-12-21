@@ -564,6 +564,10 @@ void LratChecker::add_assumption_clause (int64_t id, const vector<int> &c,
     if (std::find (assumptions.begin (), assumptions.end (), -lit) !=
         assumptions.end ())
       continue;
+    if (constraint_vars.size () &&
+        std::find (assumptions.begin (), assumptions.end (), lit) !=
+            assumptions.end ())
+      continue;
     if (std::find (constraint_vars.begin (), constraint_vars.end (),
                    abs (lit)) != constraint_vars.end ())
       continue;
@@ -623,6 +627,9 @@ void LratChecker::add_constraint_clause (int64_t id, const vector<int> &c,
   LOG (chain, "LRAT CHECKER with reason chain");
   for (auto &lit : c) {
     if (std::find (assumptions.begin (), assumptions.end (), -lit) !=
+        assumptions.end ())
+      continue;
+    if (std::find (assumptions.begin (), assumptions.end (), lit) !=
         assumptions.end ())
       continue;
     if (std::find (constraint_vars.begin (), constraint_vars.end (),
