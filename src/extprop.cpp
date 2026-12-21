@@ -112,6 +112,7 @@ void Internal::add_observed_var (int ilit) {
              "can not observe fixed variable during conflict analysis");
     backtrack_without_updating_phases (0);
   }
+  // TODO: when is this necessary?
   activating_all_new_imported_literals ();
 }
 

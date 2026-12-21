@@ -384,11 +384,13 @@ void External::phase (int elit) {
     reset_extended ();
   }
   const int ilit = internalize (elit);
+  /*
   if (!internal->imports.empty ()) {
     if (extended)
       reset_extended ();
     internal->activating_all_new_imported_literals ();
   }
+  */
   internal->phase (ilit);
 }
 
@@ -406,11 +408,13 @@ void External::unphase (int elit) {
     goto UNUSED;
   if (elit < 0)
     ilit = -ilit;
+  /*
   if (!internal->imports.empty ()) {
     if (extended)
       reset_extended ();
     internal->activating_all_new_imported_literals ();
   }
+  */
   internal->unphase (ilit);
 }
 
