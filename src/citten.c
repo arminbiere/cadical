@@ -1547,6 +1547,8 @@ static int analyze (citten *citten, unsigned conflict) {
     assert (open == INVALID);
     // failed conflict analysis due to out-of-order external assignment.
     // backtrack and fix current reason
+    for (all_stack (unsigned, idx, citten->analyzed))
+      marks[idx] = 0;
     CLEAR_STACK (citten->analyzed);
     CLEAR_STACK (citten->resolved);
     CLEAR_STACK (citten->klause);
@@ -1570,12 +1572,12 @@ static int analyze (citten *citten, unsigned conflict) {
       backtrack (citten, jump);
       assign (citten, not_uip, reason);
     } else if (!jump) {
+      // backtrack (citten, 0);
       inconsistent (citten, conflict);
       return 20;
     } else {
       bool assigning = false;
       backtrack (citten, jump - 1);
-      jump = 0;
       for (all_literals_in_klause (lit, c)) {
         const unsigned idx = lit / 2;
         if (!citten->values[lit]) {
@@ -1591,9 +1593,6 @@ static int analyze (citten *citten, unsigned conflict) {
         const kar *const v = vars + idx;
         const unsigned tmp = v->level;
         assert (tmp <= level);
-        if (tmp > jump) {
-          jump = tmp;
-        }
       }
       if (assigning) {
         assert (not_uip != INVALID);
