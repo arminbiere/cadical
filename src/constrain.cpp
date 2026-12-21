@@ -127,7 +127,7 @@ int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
     assert (flags (res).constrained || flags (res).assumed);
     return res;
   }
-  *id = clause_id;
+  *id = last_added_original = clause_id;
   clause.clear ();
   failing_constraint_idx = 0;
   LOG ("citten_cb_add_reason_clause_lit %d RETURN %d", external_propagation,
@@ -230,7 +230,11 @@ void Internal::citten_trace_original_clause (unsigned id, size_t, int *) {
   assert (proof);
   // TODO: trace? original constraint clause already exists,
   // either as assumption clause or constraint
-  constraint_refs[id] = clause_id;
+
+  assert (last_added_original);
+  LOG ("trace original[%" PRId64 "] = %d", last_added_original, id);
+  constraint_refs[id] = last_added_original;
+  last_added_original = 0;
 }
 
 void Internal::init_constraint_cat () {
@@ -382,6 +386,7 @@ void Internal::constrain (int lit, int64_t ext_id) {
       }
     }
     stats.constraints_current++;
+    last_added_original = int_id;
     citten_clause_with_id (constraint_cat, int_id, constraint_tmp.size (),
                            constraint_tmp.data ());
     if (opts.constraintphase == 2) {
@@ -441,6 +446,7 @@ void Internal::reset_constraint () {
   marked_failed = true;
   last_constraint_idx = 0;
   size_implicant = 0;
+  constraint_refs.clear ();
 
   // citten propagator state.
   citten_levels.clear ();
@@ -635,6 +641,7 @@ void Internal::analyze_failing_constraint (int failed, bool eager) {
     lrat_chain.clear ();
     stats.constraints_comm++;
     if (eager) {
+      last_added_original = id;
       if (clause.size () == 1)
         citten_unit_with_id_ignore_prime (constraint_cat, id,
                                           clause.back ());

@@ -916,6 +916,7 @@ static unsigned export_literal (citten *citten, unsigned ilit) {
   const unsigned elit = 2 * eidx + (ilit & 1);
   return elit;
 }
+
 static void trace_new_klause (citten *citten, unsigned ref) {
   assert (citten->tracing);
   citten_tracer *tracer = &citten->tracer;

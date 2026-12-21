@@ -401,6 +401,7 @@ void Internal::eager_constraint_units () {
       lrat_chain.clear ();
     }
     stats.constraints_comm++;
+    last_added_original = id;
     citten_unit_with_id_ignore_prime (constraint_cat, id, lit);
   }
   constraint_fixed.clear ();

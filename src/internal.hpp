@@ -281,6 +281,7 @@ struct Internal {
   vector<Level> citten_levels;
   vector<int> citten_trail;
   vector<int> citten_reverse_levels;
+  int64_t last_added_original = 0;
   size_t constraints_without_assumptions = 0;
   size_t last_constraint_idx = 0;
   size_t size_implicant = 0;
