@@ -1368,6 +1368,10 @@ static void completely_backtrack_to_root_level (citten *citten) {
   citten->propagated = 0;
   citten->level = 0;
   citten->notified = 0;
+  citten->notified_level = 0;
+  if (citten->connected)
+    citten->propagator.notify_backtrack (citten->propagator.state, -1);
+
   check_queue (citten);
   reset_implicant (citten);
 }
@@ -1412,7 +1416,63 @@ static unsigned backtrack_level (citten *citten, unsigned jump) {
   return jump;
 }
 
-static void analyze (citten *citten, unsigned conflict) {
+static void inconsistent (citten *citten, unsigned ref) {
+  assert (ref != INVALID);
+  assert (citten->inconsistent == INVALID);
+
+  if (!citten->antecedents) {
+    citten->inconsistent = ref;
+    ROG (ref, "registering inconsistent virtually empty");
+    return;
+  }
+
+  unsigneds *analyzed = &citten->analyzed;
+  unsigneds *resolved = &citten->resolved;
+
+  assert (EMPTY_STACK (*analyzed));
+  assert (EMPTY_STACK (*resolved));
+
+  value *marks = citten->marks;
+  const kar *const vars = citten->vars;
+  unsigned next = 0;
+
+  for (;;) {
+    assert (ref != INVALID);
+    klause *c = dereference_klause (citten, ref);
+    assert (c);
+    ROG (ref, "analyzing inconsistent");
+    PUSH_STACK (*resolved, ref);
+    for (all_literals_in_klause (lit, c)) {
+      const unsigned idx = lit / 2;
+      assert (!vars[idx].level);
+      if (marks[idx])
+        continue;
+      assert (citten->values[lit] < 0);
+      LOG ("analyzed %u", lit);
+      marks[idx] = true;
+      PUSH_STACK (citten->analyzed, idx);
+    }
+    if (next == SIZE_STACK (citten->analyzed))
+      break;
+    const unsigned idx = PEEK_STACK (citten->analyzed, next);
+    next++;
+    const kar *const v = vars + idx;
+    assert (!v->level);
+    ref = v->reason;
+  }
+  assert (EMPTY_STACK (citten->klause));
+  ref = new_learned_klause (citten);
+  ROG (ref, "registering final inconsistent empty");
+  citten->inconsistent = ref;
+
+  for (all_stack (unsigned, idx, *analyzed))
+    marks[idx] = 0;
+
+  CLEAR_STACK (*analyzed);
+  CLEAR_STACK (*resolved);
+}
+
+static int analyze (citten *citten, unsigned conflict) {
   assert (citten->level);
   assert (citten->inconsistent == INVALID);
   assert (EMPTY_STACK (citten->analyzed));
@@ -1424,6 +1484,7 @@ static void analyze (citten *citten, unsigned conflict) {
   const kar *const vars = citten->vars;
   const unsigned level = citten->level;
   unsigned const *p = END_STACK (citten->trail);
+  const unsigned *const begin = BEGIN_STACK (citten->trail);
   unsigned open = 0, jump = 0, size = 1, uip;
   for (;;) {
     assert (reason != INVALID);
@@ -1457,9 +1518,9 @@ static void analyze (citten *citten, unsigned conflict) {
     }
     unsigned idx;
     do {
-      assert (BEGIN_STACK (citten->trail) < p);
+      // assert (BEGIN_STACK (citten->trail) < p);
       uip = *--p;
-    } while (!marks[idx = uip / 2]);
+    } while (!marks[idx = uip / 2] && begin < p);
     LOGLITS (BEGIN_STACK (citten->klause), SIZE_STACK (citten->klause),
              "klause");
     if (!--open)
@@ -1508,6 +1569,9 @@ static void analyze (citten *citten, unsigned conflict) {
     if (not_uip != INVALID) {
       backtrack (citten, jump);
       assign (citten, not_uip, reason);
+    } else if (!jump) {
+      inconsistent (citten, conflict);
+      return 20;
     } else {
       bool assigning = false;
       backtrack (citten, jump - 1);
@@ -1537,6 +1601,7 @@ static void analyze (citten *citten, unsigned conflict) {
       }
     }
   }
+  return 0;
 }
 
 static void failing (citten *citten) {
@@ -1839,6 +1904,7 @@ static int decide_next_clause (citten *citten) {
       PUSH_STACK (*klause_decision_control, *last_klause_decision);
       LOG ("pseudo decision level %u for already satisfied assumption %u",
            citten->level, assumption);
+      return 0;
     } else {
       decision = assumption;
       LOG ("using assumption %u as decision", decision);
@@ -1911,62 +1977,6 @@ static int decide_next_clause (citten *citten) {
   assert (SIZE_STACK (citten->control) == citten->level);
   assign (citten, decision, INVALID);
   return 0;
-}
-
-static void inconsistent (citten *citten, unsigned ref) {
-  assert (ref != INVALID);
-  assert (citten->inconsistent == INVALID);
-
-  if (!citten->antecedents) {
-    citten->inconsistent = ref;
-    ROG (ref, "registering inconsistent virtually empty");
-    return;
-  }
-
-  unsigneds *analyzed = &citten->analyzed;
-  unsigneds *resolved = &citten->resolved;
-
-  assert (EMPTY_STACK (*analyzed));
-  assert (EMPTY_STACK (*resolved));
-
-  value *marks = citten->marks;
-  const kar *const vars = citten->vars;
-  unsigned next = 0;
-
-  for (;;) {
-    assert (ref != INVALID);
-    klause *c = dereference_klause (citten, ref);
-    assert (c);
-    ROG (ref, "analyzing inconsistent");
-    PUSH_STACK (*resolved, ref);
-    for (all_literals_in_klause (lit, c)) {
-      const unsigned idx = lit / 2;
-      assert (!vars[idx].level);
-      if (marks[idx])
-        continue;
-      assert (citten->values[lit] < 0);
-      LOG ("analyzed %u", lit);
-      marks[idx] = true;
-      PUSH_STACK (citten->analyzed, idx);
-    }
-    if (next == SIZE_STACK (citten->analyzed))
-      break;
-    const unsigned idx = PEEK_STACK (citten->analyzed, next);
-    next++;
-    const kar *const v = vars + idx;
-    assert (!v->level);
-    ref = v->reason;
-  }
-  assert (EMPTY_STACK (citten->klause));
-  ref = new_learned_klause (citten);
-  ROG (ref, "registering final inconsistent empty");
-  citten->inconsistent = ref;
-
-  for (all_stack (unsigned, idx, *analyzed))
-    marks[idx] = 0;
-
-  CLEAR_STACK (*analyzed);
-  CLEAR_STACK (*resolved);
 }
 
 static int propagate_units (citten *citten) {
@@ -2327,7 +2337,7 @@ int citten_solve (citten *citten) {
       if (analyze_level < citten->level)
         backtrack (citten, analyze_level);
       if (citten->level) {
-        analyze (citten, conflict);
+        res = analyze (citten, conflict);
         conflict = INVALID;
       } else {
         inconsistent (citten, conflict);
@@ -2417,7 +2427,7 @@ int citten_solve_prime (citten *citten) {
         continue;
       }
       if (citten->level) {
-        analyze (citten, conflict);
+        res = analyze (citten, conflict);
         conflict = INVALID;
       } else {
         inconsistent (citten, conflict);

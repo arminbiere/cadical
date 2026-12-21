@@ -40,7 +40,6 @@ bool Internal::citten_cb_check_model () {
   LOG ("citten_cb_check_model START");
   // TODO?
   LOG (citten_trail, "citten model");
-  reset_constraint_propagator = true;
   LOG ("citten_cb_check_model RETURN true");
   return true;
 }
@@ -131,11 +130,6 @@ int Internal::citten_cb_add_reason_clause_lit (int external_propagation,
 void Internal::citten_notify_assignment (int external_literal) {
   if (unsat)
     return;
-  if (reset_constraint_propagator) {
-    assert (citten_levels.empty ());
-    citten_notify_backtrack (0);
-  }
-  assert (!reset_constraint_propagator);
   LOG ("citten_cb_notify_assignment %d START", external_literal);
   LOG ("citten_trail[%zd] = %d", citten_trail.size (), external_literal);
   citten_trail.push_back (external_literal);
@@ -147,20 +141,23 @@ void Internal::citten_notify_assignment (int external_literal) {
 void Internal::citten_notify_backtrack (int citten_level) {
   if (unsat)
     return;
-  if (reset_constraint_propagator) {
-    assert (!citten_level);
+  if (citten_level < 0) {
     citten_propagated = 0;
     backtrack (0);
     while (!unsat && !propagate ())
       analyze ();
     citten_reverse_levels.clear ();
-    reset_constraint_propagator = false;
+    citten_levels.clear ();
+    citten_trail.clear ();
+    constraint_conflict = 0;
+    last_shared_constraint = 0;
+    return;
   }
   LOG ("citten_cb_notify_backtrack %d START", citten_level);
   assert ((size_t) citten_level < citten_levels.size ());
   const int backtrack_level = citten_levels[citten_level].decision;
-  constraint_conflict = 0;
   last_shared_constraint = citten_levels[citten_level].seen.trail;
+  constraint_conflict = 0;
   // assert (citten_propagated > (size_t)
   // citten_levels[citten_level].trail);
   // TODO: unnecessary?
@@ -186,7 +183,6 @@ void Internal::citten_notify_backtrack (int citten_level) {
 void Internal::citten_notify_new_decision_level (int citten_level) {
   if (unsat)
     return;
-  assert (!reset_constraint_propagator);
   LOG ("citten_cb_notify_new_decision_level %d START", citten_level);
   assert ((size_t) level == citten_reverse_levels.size ());
   assert (citten_propagated == citten_trail.size ());
@@ -403,7 +399,6 @@ void Internal::reset_constraint () {
   marked_failed = true;
   last_constraint_idx = 0;
   size_implicant = 0;
-  reset_constraint_propagator = false;
 
   // citten propagator state.
   citten_levels.clear ();

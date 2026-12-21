@@ -288,7 +288,6 @@ struct Internal {
   size_t last_shared_constraint = 0;
   size_t citten_propagated = 0;
   int constraint_conflict = 0;
-  bool reset_constraint_propagator = 0;
   bool constraint_interrupt = 0;
   bool unit_constraint_vars;
   unordered_map<int64_t, bool> constraint_fail; // failing constraints
