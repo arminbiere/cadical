@@ -151,7 +151,8 @@ void Internal::enlarge (int new_max_var) {
   enlarge_zero (phases.prev, new_vsize);
   enlarge_zero (marks, new_vsize);
   // keep this last to avoid memory issues on deallocation.
-  enlarge_vals (new_vsize);
+  if (!vals || new_vsize > vsize)
+    enlarge_vals (new_vsize);
   vsize = new_vsize;
 }
 
@@ -197,7 +198,8 @@ void Internal::reserve_vars (int new_min_vsize) {
   enlarge_only (phases.saved, new_vsize);
   enlarge_zero (marks, new_vsize);
   // keep this last to avoid memory issues on deallocation.
-  enlarge_vals (new_vsize);
+  if (!vals || new_vsize > vsize)
+    enlarge_vals (new_vsize);
   vsize = new_vsize;
 }
 
