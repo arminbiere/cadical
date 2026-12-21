@@ -12,6 +12,7 @@ extern "C" {
 
 typedef struct citten citten;
 typedef struct citten_propagator citten_propagator;
+typedef struct citten_tracer citten_tracer;
 
 struct citten_statistics {
   uint64_t citten_learned;
@@ -29,6 +30,15 @@ struct citten_statistics {
   uint64_t citten_ticks;
   uint64_t citten_unknown;
   uint64_t citten_unsat;
+};
+
+struct citten_tracer {
+  void *state;
+  void (*trace_add_derived_clause) (void *state, unsigned id,
+                                    size_t size_lits, int *lits,
+                                    size_t size_ants, unsigned *ants);
+  void (*trace_add_original_clause) (void *state, unsigned id,
+                                     size_t size_lits, int *lits);
 };
 
 struct citten_propagator {
@@ -56,6 +66,7 @@ void citten_track_antecedents (citten *);
 void citten_keep_assumptions (citten *);
 void citten_set_chronological (citten *, unsigned);
 void citten_connect_propagator (citten *, citten_propagator);
+void citten_connect_tracer (citten *, citten_tracer);
 
 void citten_shuffle_clauses (citten *);
 void citten_flip_phases (citten *);

@@ -1587,6 +1587,9 @@ struct Internal {
   bool compute_diverged_constraint (int);
   int decide (); // 0=decision, 20=failed
 
+  void citten_trace_derived_clause (unsigned, size_t, int *, size_t,
+                                    unsigned *);
+  void citten_trace_original_clause (unsigned, size_t, int *);
   bool citten_cb_check_model ();
   int citten_cb_propagate (int level);
   int citten_cb_add_reason_clause_lit (int external_propagation,

@@ -34,6 +34,14 @@ static void c_notify_backtrack (void *state, int level) {
 static void c_notify_new_decision_level (void *state, int level) {
   return ((Internal *) state)->citten_notify_new_decision_level (level);
 }
+static void c_trace_derived_clause (void *state, unsigned id, size_t sl,
+                                    int *l, size_t al, unsigned *a) {
+  ((Internal *) state)->citten_trace_derived_clause (id, sl, l, al, a);
+}
+static void c_trace_original_clause (void *state, unsigned id, size_t s,
+                                     int *l) {
+  ((Internal *) state)->citten_trace_original_clause (id, s, l);
+}
 }
 
 bool Internal::citten_cb_check_model () {
@@ -197,6 +205,34 @@ void Internal::citten_notify_new_decision_level (int citten_level) {
   (void) citten_level;
 }
 
+void Internal::citten_trace_derived_clause (unsigned id, size_t size_lits,
+                                            int *lits, size_t size_ants,
+                                            unsigned *antecedents) {
+  assert (proof);
+  assert (clause.empty ());
+  for (int *p = lits; p < lits + size_lits; ++p) {
+    clause.push_back (*p);
+  }
+  if (lrat) {
+    for (unsigned *p = antecedents; p < antecedents + size_ants; ++p) {
+      const unsigned cid = constraint_refs[*p];
+      lrat_chain.push_back (cid);
+    }
+  }
+  const int64_t new_id = ++clause_id;
+  constraint_refs[id] = new_id;
+  proof->add_constraint_clause (new_id, clause, lrat_chain, false);
+  clause.clear ();
+  lrat_chain.clear ();
+}
+
+void Internal::citten_trace_original_clause (unsigned id, size_t, int *) {
+  assert (proof);
+  // TODO: trace? original constraint clause already exists,
+  // either as assumption clause or constraint
+  constraint_refs[id] = clause_id;
+}
+
 void Internal::init_constraint_cat () {
   assert (!constraint_cat);
   constraint_cat = citten_init ();
@@ -218,7 +254,13 @@ void Internal::init_constraint_cat () {
   propagator.notify_backtrack = c_notify_backtrack;
   propagator.notify_new_decision_level = c_notify_new_decision_level;
   citten_connect_propagator (constraint_cat, propagator);
-  // size_t idx = 0;
+  if (opts.constrainttrace && proof) {
+    citten_tracer tracer;
+    tracer.state = this;
+    tracer.trace_add_derived_clause = c_trace_derived_clause;
+    tracer.trace_add_original_clause = c_trace_original_clause;
+    citten_connect_tracer (constraint_cat, tracer);
+  }
   for (auto &other : assumptions) {
     LOG ("citten assume %s", LOGLIT (other));
     citten_assume_signed (constraint_cat, other);

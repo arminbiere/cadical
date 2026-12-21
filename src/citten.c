@@ -130,6 +130,11 @@ struct citten {
   unsigned inconsistent;
   unsigned failing;
 
+  citten_tracer tracer;
+  bool tracing;
+  ints traced_lits;
+  unsigneds traced_ants;
+
   citten_propagator propagator;
   bool connected;
   unsigned notified;
@@ -707,6 +712,14 @@ void citten_set_chronological (citten *citten, unsigned level) {
   citten->chronological = level;
 }
 
+void citten_connect_tracer (citten *citten, citten_tracer tracer) {
+  REQUIRE_STATUS (0);
+
+  LOG ("connecting tracer");
+  citten->tracing = true;
+  citten->tracer = tracer;
+}
+
 void citten_connect_propagator (citten *citten,
                                 citten_propagator propagator) {
   REQUIRE_STATUS (0);
@@ -896,6 +909,41 @@ static inline void connect_new_klause (citten *citten, unsigned ref) {
   }
 }
 
+static unsigned export_literal (citten *citten, unsigned ilit) {
+  const unsigned iidx = ilit / 2;
+  assert (iidx < SIZE_STACK (citten->export));
+  const unsigned eidx = PEEK_STACK (citten->export, iidx);
+  const unsigned elit = 2 * eidx + (ilit & 1);
+  return elit;
+}
+static void trace_new_klause (citten *citten, unsigned ref) {
+  assert (citten->tracing);
+  citten_tracer *tracer = &citten->tracer;
+  ints *lits = &citten->traced_lits;
+  unsigneds *ants = &citten->traced_ants;
+  assert (EMPTY_STACK (*lits));
+  assert (EMPTY_STACK (*ants));
+  ROG (ref, "trace");
+  klause *c = dereference_klause (citten, ref);
+  for (all_literals_in_klause (lit, c)) {
+    const unsigned ulit = export_literal (citten, lit);
+    const int elit = u2int (ulit);
+    PUSH_STACK (*lits, elit);
+  }
+  if (is_learned_klause (c)) {
+    for (all_antecedents (id, c)) {
+      PUSH_STACK (*ants, id);
+    }
+    tracer->trace_add_derived_clause (
+        tracer->state, ref, SIZE_STACK (*lits), BEGIN_STACK (*lits),
+        SIZE_STACK (*ants), BEGIN_STACK (*ants));
+  } else
+    tracer->trace_add_original_clause (
+        tracer->state, ref, SIZE_STACK (*lits), BEGIN_STACK (*lits));
+  CLEAR_STACK (*lits);
+  CLEAR_STACK (*ants);
+}
+
 static unsigned new_reference (citten *citten) {
   size_t ref = SIZE_STACK (citten->klauses);
   if (ref >= INVALID) {
@@ -923,6 +971,8 @@ static unsigned new_original_klause (citten *citten, unsigned id) {
   citten->last_klause_decision = SIZE_STACK (*original_klause_refs);
   INC (citten_original);
   connect_new_klause (citten, res);
+  if (citten->tracing)
+    trace_new_klause (citten, res);
   return res;
 }
 
@@ -968,14 +1018,6 @@ static unsigned import_literal (citten *citten, unsigned elit) {
   return ilit;
 }
 
-static unsigned export_literal (citten *citten, unsigned ilit) {
-  const unsigned iidx = ilit / 2;
-  assert (iidx < SIZE_STACK (citten->export));
-  const unsigned eidx = PEEK_STACK (citten->export, iidx);
-  const unsigned elit = 2 * eidx + (ilit & 1);
-  return elit;
-}
-
 static unsigned new_learned_klause (citten *citten) {
   unsigned res = new_reference (citten);
   unsigneds *klauses = &citten->klauses;
@@ -995,6 +1037,8 @@ static unsigned new_learned_klause (citten *citten) {
   citten->learned = true;
   INC (citten_learned);
   connect_new_klause (citten, res);
+  if (citten->tracing)
+    trace_new_klause (citten, res);
   return res;
 }
 
@@ -1103,6 +1147,8 @@ void citten_release (citten *citten) {
   RELEASE_STACK (citten->clause);
   RELEASE_STACK (citten->work);
   RELEASE_STACK (citten->prime);
+  RELEASE_STACK (citten->traced_lits);
+  RELEASE_STACK (citten->traced_ants);
 
   for (size_t lit = 0; lit < citten->size; lit++)
     RELEASE_STACK (citten->watches[lit]);
@@ -1680,7 +1726,7 @@ static void failing (citten *citten) {
     do {
       assert (BEGIN_STACK (citten->trail) < p);
       uip = *--p;
-    } while (!marks[idx = uip / 2]);
+    } while (!marks[idx = uip / 2] || !(vars + idx)->level);
 
     const unsigned reason = get_reason (citten, uip);
     if (reason == INVALID) {

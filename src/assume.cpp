@@ -420,7 +420,8 @@ void Internal::failing () {
           conclusion.push_back (clause_id);
         }
       } else if (lrat) {
-        assert (constraint_refs.empty ());
+        // Not true with citten tracer
+        // assert (constraint_refs.empty ());
         citten_trace_core (constraint_cat, this, traverse_constraint_lrat);
         constraint_refs.clear ();
       } else {

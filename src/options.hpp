@@ -83,6 +83,7 @@ OPTION( constraintphase,      1,  0,  2,0,0,1, "suggest citten phases according 
 OPTION( constraintprime,      0,  0,  1,0,0,1, "try to shorten citten model") \
 OPTION( constraintrestart,    0,  0,  1,0,0,1, "do not reuse citten model on level 0") \
 OPTION( constraintsort,       1,  0,  2,0,0,1, "sort constraint variables (2=reverse)") \
+OPTION( constrainttrace,      1,  0,  1,0,0,1, "eager constraint tracing") \
 OPTION( cover,                0,  0,  1,0,1,1, "covered clause elimination") \
 OPTION( covereffort,          4,  1,1e5,1,0,1, "relative efficiency per mille") \
 OPTION( covermaxclslim,     1e5,  1,2e9,2,0,1, "maximum clause size") \
