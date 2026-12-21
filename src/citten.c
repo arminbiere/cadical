@@ -1880,7 +1880,9 @@ static int decide_next_clause (citten *citten) {
   unsigneds *klause_decision_control = &citten->klause_decision_control;
   unsigned *last_klause_decision = &citten->last_klause_decision;
   while (citten->level < SIZE_STACK (*klause_decision_control)) {
-    *last_klause_decision = POP_STACK (*klause_decision_control);
+    const unsigned tmp = POP_STACK (*klause_decision_control);
+    if (tmp > *last_klause_decision)
+      *last_klause_decision = tmp;
   }
 
   const value *const values = citten->values;
@@ -1943,7 +1945,6 @@ static int decide_next_clause (citten *citten) {
   while (decision == INVALID && *last_klause_decision) {
     const unsigned kref = *(okr_begin + --*last_klause_decision);
     klause *c = dereference_klause (citten, kref);
-    ROG (kref, "trying to satisfy");
     assert (c->size >= 1);
     assert (!is_learned_klause (c));
     unsigned best = c->lits[0];
@@ -1963,6 +1964,7 @@ static int decide_next_clause (citten *citten) {
       best = lit;
       best_stamp = stamp;
     }
+    ROG (kref, "decide clause %d best %u", *last_klause_decision, best);
     decision = best;
   }
   if (decision == INVALID) {
