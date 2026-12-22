@@ -874,6 +874,169 @@ void citten_shuffle_clauses (citten *citten) {
   shuffle_units (citten);
 }
 
+static inline void move_to_front (citten *citten, unsigned idx) {
+  if (idx == citten->queue.last)
+    return;
+  LOG ("move to front variable %u", idx);
+  dequeue (citten, idx);
+  enqueue (citten, idx);
+  assert (citten->values[2 * idx]);
+}
+
+static void bump (citten *citten) {
+  value *marks = citten->marks;
+  for (all_stack (unsigned, idx, citten->analyzed)) {
+    marks[idx] = 0;
+    move_to_front (citten, idx);
+  }
+  check_queue (citten);
+}
+
+static inline void unassign (citten *citten, value *values, unsigned lit) {
+  const unsigned not_lit = lit ^ 1;
+  assert (citten->status == 11 || values[lit]);
+  assert (citten->status == 11 || values[not_lit]);
+  const unsigned idx = lit / 2;
+#ifdef LOGGING
+  kar *var = citten->vars + idx;
+  citten->level = var->level;
+  LOG ("unassign %u", lit);
+#endif
+  values[lit] = values[not_lit] = 0;
+  assert (citten->unassigned < citten->lits / 2);
+  citten->unassigned++;
+  kink *links = citten->links;
+  kink *link = links + idx;
+  if (link->stamp > links[citten->queue.search].stamp)
+    update_search (citten, idx);
+}
+
+static inline unsigned assignment_level (citten *citten, unsigned lit,
+                                         unsigned reason) {
+  if (reason == INVALID)
+    return citten->level;
+  if (reason == EXTERNAL_REASON)
+    return citten->level;
+  if (!citten->chronological)
+    return citten->level;
+  klause *c = dereference_klause (citten, reason);
+  kar *kars = citten->vars;
+  unsigned level = 0;
+  for (all_literals_in_klause (other, c)) {
+    if (other == lit)
+      continue;
+    const unsigned idx = other / 2;
+    const kar *w = kars + idx;
+    if (w->level > level)
+      level = w->level;
+  }
+  return level;
+}
+
+static void reset_implicant (citten *citten) {
+  LOG ("resetting prime implicant");
+  CLEAR_STACK (citten->prime);
+  citten->last_klause_decision = SIZE_STACK (citten->original_klause_refs);
+  CLEAR_STACK (citten->klause_decision_control);
+}
+
+static void completely_backtrack_to_root_level (citten *citten) {
+  check_queue (citten);
+  LOG ("completely backtracking to level 0");
+  value *values = citten->values;
+  unsigneds *trail = &citten->trail;
+  unsigneds *units = &citten->units;
+  for (all_stack (unsigned, lit, *trail)) {
+    // broken due to chronological backtracking
+    // assert (vars[lit / 2].level);
+    unassign (citten, values, lit);
+  }
+  CLEAR_STACK (*trail);
+  CLEAR_STACK (citten->control);
+  for (all_stack (unsigned, ref, *units)) {
+    assert (ref != INVALID);
+    klause *c = dereference_klause (citten, ref);
+    assert (c->size == 1);
+    const unsigned unit = c->lits[0];
+    if (values[unit] > 0)
+      unassign (citten, values, unit);
+  }
+  citten->propagated = 0;
+  citten->level = 0;
+  citten->notified = 0;
+  citten->notified_level = 0;
+  if (citten->connected)
+    citten->propagator.notify_backtrack (citten->propagator.state, -1);
+
+  check_queue (citten);
+  reset_implicant (citten);
+}
+
+static inline void elevate (citten *citten, unsigned lit, unsigned reason) {
+  assert (reason != INVALID);
+  assert (reason != EXTERNAL_REASON);
+  ROG (reason, "assign %u reason", lit);
+  const unsigned new_level = assignment_level (citten, lit, reason);
+
+  value *values = citten->values;
+  const unsigned not_lit = lit ^ 1;
+  const unsigned idx = lit / 2;
+  kar *v = citten->vars + idx;
+  if (!values[lit]) {
+    assert (!values[lit]);
+    assert (!values[not_lit]);
+    values[lit] = 1;
+    values[not_lit] = -1;
+    assert (citten->unassigned);
+    citten->unassigned--;
+    PUSH_STACK (citten->trail, lit);
+    const unsigned sign = lit & 1;
+    citten->phases[idx] = sign;
+  } else
+    assert (new_level > v->level);
+  v->level = new_level;
+  v->reason = reason;
+  if (!v->level) {
+    klause *c = dereference_klause (citten, reason);
+    if (c->size > 1)
+      completely_backtrack_to_root_level (citten);
+  }
+}
+
+static void backtrack (citten *citten, unsigned jump) {
+  check_queue (citten);
+  assert (jump < citten->level);
+  LOG ("back%s to level %u",
+       (citten->level == jump + 1 ? "tracking" : "jumping"), jump);
+  kar *vars = citten->vars;
+  value *values = citten->values;
+  unsigneds *trail = &citten->trail;
+  unsigneds *control = &citten->control;
+  assert (SIZE_STACK (*control) == citten->level);
+  unsigned const start_idx = PEEK_STACK (*control, jump);
+  RESIZE_STACK (*control, jump);
+  const unsigned *end_trail = END_STACK (*trail);
+  unsigned *const begin_trail = BEGIN_STACK (*trail);
+  unsigned *start_trail = begin_trail + start_idx;
+  for (unsigned *trail_idx = start_trail; trail_idx != end_trail;
+       trail_idx++) {
+    const unsigned lit = *trail_idx;
+    const unsigned idx = lit / 2;
+    const unsigned level = vars[idx].level;
+    if (level > jump)
+      unassign (citten, values, lit);
+    else
+      *start_trail++ = *trail_idx;
+  }
+  assert (start_trail <= end_trail);
+  assert (start_trail >= begin_trail);
+  SET_END_OF_STACK (*trail, start_trail);
+  citten->propagated = start_idx;
+  citten->notified = start_idx;
+  citten->level = jump;
+  check_queue (citten);
+}
+
 static inline unsigned *antecedents (klause *c) {
   assert (is_learned_klause (c));
   return c->lits + c->size;
@@ -886,10 +1049,43 @@ static inline void watch_klause (citten *citten, unsigned lit,
   PUSH_STACK (*watches, ref);
 }
 
+static inline void connect_learned_klause (citten *citten, unsigned ref) {
+  ROG (ref, "new");
+
+  klause *c = dereference_klause (citten, ref);
+  assert (is_learned_klause (c));
+
+  kar *const vars = citten->vars;
+  value *const values = citten->values;
+
+  if (!c->size) {
+    if (citten->inconsistent == INVALID) {
+      ROG (ref, "registering inconsistent empty");
+      citten->inconsistent = ref;
+    } else
+      ROG (ref, "ignoring inconsistent empty");
+    return;
+  } else if (c->size == 1) {
+    ROG (ref, "watching unit");
+    PUSH_STACK (citten->units, ref);
+  } else {
+    ROG (ref, "watching");
+    watch_klause (citten, c->lits[0], ref);
+    watch_klause (citten, c->lits[1], ref);
+  }
+}
+
+static inline void sort_watches (citten *citten, unsigned ref) {}
+static inline unsigned *get_highest_level (citten *citten, unsigned ref) {
+  return 0;
+}
 static inline void connect_new_klause (citten *citten, unsigned ref) {
   ROG (ref, "new");
 
   klause *c = dereference_klause (citten, ref);
+
+  kar *const vars = citten->vars;
+  value *const values = citten->values;
 
   if (!c->size) {
     if (citten->inconsistent == INVALID) {
@@ -899,12 +1095,43 @@ static inline void connect_new_klause (citten *citten, unsigned ref) {
       ROG (ref, "ignoring inconsistent empty");
   } else if (c->size == 1) {
     ROG (ref, "watching unit");
-    /*
-    if (!is_learned_klause (c))
-      citten->original_units[c->lits[0]] = true;
-      */
     PUSH_STACK (citten->units, ref);
+    const unsigned unit = *c->lits;
+    const unsigned idx = unit / 2;
+    value tmp = values[unit];
+    kar *v = vars + idx;
+    if (tmp > 0 && v->level) {
+      // elevate
+      elevate (citten, unit, ref);
+    } else if (tmp > 0)
+      assert (!v->level); // skip
+    else if (tmp < 0 && v->level) {
+      backtrack (citten, v->level - 1);
+      // assign
+      elevate (citten, unit, ref);
+    } else if (tmp < 0 && !v->level) {
+      // handle root level conflict later.
+      // TODO: what about user propagator?
+      completely_backtrack_to_root_level (citten);
+    } else {
+      // assign
+      elevate (citten, unit, ref);
+    }
   } else {
+    // TODO: get watches
+    sort_watches (citten, ref);
+    if (c->lits[1] >= 0) {
+      // pass
+    } else if (c->lits[0] < 0) {
+      // TODO: conflict
+    } else if (!c->lits[0]) {
+      elevate (citten, c->lits[0], ref);
+    } else {
+      // TODO: get_highest_level
+      unsigned *third = get_highest_level (citten, ref);
+      // TODO: elevate or watch
+    }
+    ROG (ref, "watching");
     watch_klause (citten, c->lits[0], ref);
     watch_klause (citten, c->lits[1], ref);
   }
@@ -1038,7 +1265,7 @@ static unsigned new_learned_klause (citten *citten) {
       PUSH_STACK (*klauses, ref);
   citten->learned = true;
   INC (citten_learned);
-  connect_new_klause (citten, res);
+  connect_learned_klause (citten, res);
   if (citten->tracing)
     trace_new_klause (citten, res);
   return res;
@@ -1172,37 +1399,6 @@ void citten_release (citten *citten) {
   free (citten);
 }
 
-static inline void move_to_front (citten *citten, unsigned idx) {
-  if (idx == citten->queue.last)
-    return;
-  LOG ("move to front variable %u", idx);
-  dequeue (citten, idx);
-  enqueue (citten, idx);
-  assert (citten->values[2 * idx]);
-}
-
-static inline unsigned assignment_level (citten *citten, unsigned lit,
-                                         unsigned reason) {
-  if (reason == INVALID)
-    return citten->level;
-  if (reason == EXTERNAL_REASON)
-    return citten->level;
-  if (!citten->chronological)
-    return citten->level;
-  klause *c = dereference_klause (citten, reason);
-  kar *kars = citten->vars;
-  unsigned level = 0;
-  for (all_literals_in_klause (other, c)) {
-    if (other == lit)
-      continue;
-    const unsigned idx = other / 2;
-    const kar *w = kars + idx;
-    if (w->level > level)
-      level = w->level;
-  }
-  return level;
-}
-
 static inline void assign (citten *citten, unsigned lit, unsigned reason) {
 #ifdef LOGGING
   if (reason == INVALID)
@@ -1322,107 +1518,6 @@ static inline unsigned propagate (citten *citten) {
   }
   ADD (citten_propagations, propagated);
   return conflict;
-}
-
-static void bump (citten *citten) {
-  value *marks = citten->marks;
-  for (all_stack (unsigned, idx, citten->analyzed)) {
-    marks[idx] = 0;
-    move_to_front (citten, idx);
-  }
-  check_queue (citten);
-}
-
-static inline void unassign (citten *citten, value *values, unsigned lit) {
-  const unsigned not_lit = lit ^ 1;
-  assert (citten->status == 11 || values[lit]);
-  assert (citten->status == 11 || values[not_lit]);
-  const unsigned idx = lit / 2;
-#ifdef LOGGING
-  kar *var = citten->vars + idx;
-  citten->level = var->level;
-  LOG ("unassign %u", lit);
-#endif
-  values[lit] = values[not_lit] = 0;
-  assert (citten->unassigned < citten->lits / 2);
-  citten->unassigned++;
-  kink *links = citten->links;
-  kink *link = links + idx;
-  if (link->stamp > links[citten->queue.search].stamp)
-    update_search (citten, idx);
-}
-
-static void backtrack (citten *citten, unsigned jump) {
-  check_queue (citten);
-  assert (jump < citten->level);
-  LOG ("back%s to level %u",
-       (citten->level == jump + 1 ? "tracking" : "jumping"), jump);
-  kar *vars = citten->vars;
-  value *values = citten->values;
-  unsigneds *trail = &citten->trail;
-  unsigneds *control = &citten->control;
-  assert (SIZE_STACK (*control) == citten->level);
-  unsigned const start_idx = PEEK_STACK (*control, jump);
-  RESIZE_STACK (*control, jump);
-  const unsigned *end_trail = END_STACK (*trail);
-  unsigned *const begin_trail = BEGIN_STACK (*trail);
-  unsigned *start_trail = begin_trail + start_idx;
-  for (unsigned *trail_idx = start_trail; trail_idx != end_trail;
-       trail_idx++) {
-    const unsigned lit = *trail_idx;
-    const unsigned idx = lit / 2;
-    const unsigned level = vars[idx].level;
-    if (level > jump)
-      unassign (citten, values, lit);
-    else
-      *start_trail++ = *trail_idx;
-  }
-  assert (start_trail <= end_trail);
-  assert (start_trail >= begin_trail);
-  SET_END_OF_STACK (*trail, start_trail);
-  citten->propagated = start_idx;
-  citten->notified = start_idx;
-  citten->level = jump;
-  check_queue (citten);
-}
-
-static void reset_implicant (citten *citten) {
-  LOG ("resetting prime implicant");
-  CLEAR_STACK (citten->prime);
-  citten->last_klause_decision = SIZE_STACK (citten->original_klause_refs);
-  CLEAR_STACK (citten->klause_decision_control);
-}
-
-static void completely_backtrack_to_root_level (citten *citten) {
-  check_queue (citten);
-  LOG ("completely backtracking to level 0");
-  value *values = citten->values;
-  unsigneds *trail = &citten->trail;
-  unsigneds *units = &citten->units;
-  for (all_stack (unsigned, lit, *trail)) {
-    // broken due to chronological backtracking
-    // assert (vars[lit / 2].level);
-    unassign (citten, values, lit);
-  }
-  CLEAR_STACK (*trail);
-  CLEAR_STACK (citten->control);
-  for (all_stack (unsigned, ref, *units)) {
-    assert (ref != INVALID);
-    klause *c = dereference_klause (citten, ref);
-    assert (c->size == 1);
-    const unsigned unit = c->lits[0];
-    if (values[unit] > 0)
-      unassign (citten, values, unit);
-  }
-  citten->propagated = 0;
-  citten->level = 0;
-  citten->notified = 0;
-  citten->notified_level = 0;
-  if (citten->connected)
-    citten->propagator.notify_backtrack (citten->propagator.state, -1);
-
-  check_queue (citten);
-  reset_implicant (citten);
 }
 
 static unsigned conflict_level (citten *citten, unsigned conflict,
